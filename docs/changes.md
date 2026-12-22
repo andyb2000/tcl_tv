@@ -1,0 +1,132 @@
+# Changes made on the TV
+
+Newest first. Each entry: what, why, exact commands, how to revert.
+
+## 2026-12-22 20:36–20:51: disable more apps for memory (owner's decision: apps move to an external streaming player)
+
+- Why: Freely leaves ~500 MB free at best, and lmkd runs a restart storm (~150 process starts in 14 min). The owner now runs
+  streaming apps on an external player on HDMI 1, so the TV only needs Freely. Dependency scan: no other system APK needs these.
+- Applied, one at a time: `adb shell pm disable-user --user 0 <pkg>` + `am force-stop <pkg>`, then 2 minutes watching the log:
+  - `com.amazon.aca`: Alexa InstaHints (24 restarts in 14 min; voice isn't used)
+  - `com.amazon.alexamediaplayer.runtime.ftv`: "Alexa, play music on the TV"
+  - `com.spotify.tv.android`: Spotify (owner's app; Spotify Connect now on the external player)
+  - `de.cyberdream.firenotifications.amazon`: Notifications for Fire TV (owner's app). Home Assistant notifications to the TV stop
+  - `com.apple.airplay.amazon.airplay`: built-in AirPlay. AirScreen (still installed on the TV) can provide AirPlay if needed
+- **Refused** (`SecurityException: Cannot disable a protected package`), unchanged: `com.amazon.adep`,
+  `com.amazon.whisperlink.core.android`.
+- Kept on purpose: `com.amazon.tv.livetv` (Guide/Live relay; still needed), the Appstore, AirScreen and the other installed apps.
+- Verified for each: no FATAL exception, no ANR, nothing failing to reach the package, Freely stayed in the foreground. One
+  Settings process death during the Fire Notifications watch was an unrelated lmkd kill of a cached process.
+- Effect (Freely playing): swap in use fell by ~100 MB right away (free swap 276 → 379 MB). Re-measure after a day.
+- Revert: `adb shell pm enable <pkg>`
+
+## 2026-12-20 20:34: disable three telemetry/obsolete services (group 1 of [disable-candidates](disable-candidates-2026-12-20.md))
+
+- Why: no visible feature, and no other APK references them. They were relaunched by boot/network broadcasts and added start/kill churn.
+- Applied: `adb shell pm disable-user --user 0 <pkg>` + `am force-stop <pkg>` for:
+  - `com.amazon.wirelessmetrics.service`: Wi-Fi/BT metrics upload (7 restarts since boot)
+  - `com.amazon.ods.kindleconnect`: Mayday Screen Sharing (discontinued remote-support service)
+  - `com.amazon.hybridadidservice`: advertising-ID refresher
+- **Not applied:** `com.amazon.diode` (diagnostics uploader). `pm disable-user` refused it with
+  `SecurityException: Cannot disable a protected package`. It is unchanged and still running.
+- Verified: watched the log for 2 minutes while Freely played. No FATAL/ANR, no other component trying to reach them, and Freely
+  still in the foreground.
+- Revert: `adb shell pm enable <pkg>`
+- Owner decision: built-in AirPlay, the Alexa media player and WhisperPlay (group 2) are **in use and stay enabled**.
+
+## 2026-12-20 12:19: clean reboot to start a day-long observation (baseline)
+
+- Applied: `adb reboot` (boot completed 12:20:37). The Home Assistant automation is **not** installed yet (owner's choice: observe first).
+- Active changes: whisperjoin v1 + v2 disabled, ceviche disabled, animation scales 0.5.
+- Comparison at 4 minutes uptime vs the 11:45 reboot (before the v1/ceviche disables):
+
+  | | 11:45 reboot | 12:19 reboot |
+  |---|---|---|
+  | Used RAM | 1,365 MB | 1,336 MB |
+  | Swap used | 375 MB | 326 MB |
+  | MemAvailable | 770 MB | 756 MB |
+  | Memory-killer kills since boot | 10 | 0 |
+  | Process starts since boot | 185 | 177 |
+  | BLE scanners | 2 | 1 (system `FCDC` only) |
+
+- Follow-up: after a day of normal use, compare `dumpsys activity exit-info` (memory-kill counts since 12:20),
+  the events-log start/kill rate, and a Freely session (does the launcher survive, how long does Home take?).
+
+## 2026-12-20 12:05: disable older whisperjoin and ceviche (analytics)
+
+**1. Disabled `com.amazon.whisperjoin.middleware.np`** (older Frustration-Free Setup, BLE)
+- Why: still enabled after v2 was disabled. It re-registered BLE scans within 4 minutes of boot (callback scans every
+  2–5 minutes, 4–83 matches each), used ~19 MB, and was relaunched repeatedly.
+- Applied: `adb shell pm disable-user --user 0 com.amazon.whisperjoin.middleware.np` + `am force-stop`.
+- Verified: no longer a registered scanner (its scans were callback-based, so nothing was orphaned, unlike v2). Process gone.
+- Side effect: same as v2. The TV can't auto-set-up Amazon/smart-home devices over BLE.
+- Revert: `adb shell pm enable com.amazon.whisperjoin.middleware.np`
+
+**2. Disabled `com.amazon.ceviche`** (Amazon analytics pipeline: TrackEventsService, batch upload, remote config)
+- Why: telemetry only. It relaunched repeatedly from boot/network/time broadcasts and was evicted during Freely.
+- Pre-check: only 5 APKs reference it (venezia, neodelegate, screensaver, adep, FireTvNotificationService).
+  `adep` checks `isCevicheExist()` before using it, and no code re-enables it.
+- Applied: `adb shell pm disable-user --user 0 com.amazon.ceviche` + `am force-stop`.
+- Verified: watched the log for 2 minutes. **No FATAL exceptions.** Other apps' access is now `BLOCKED` by AppsFilter, and nothing restarts it.
+- Revert: `adb shell pm enable com.amazon.ceviche`
+
+## 2026-12-20 12:00: force-stop Freely OpApp (one-off test, not persistent)
+
+- `adb shell am force-stop com.vewd.core.opapp`, run from the home screen after a Freely session. It freed ~107 MB, and
+  Freely relaunched fine. Nothing persists, and the next launch restarts it. Details in [freely-2026-12-20.md](freely-2026-12-20.md).
+
+## 2026-12-20 11:45: reboot
+
+- Why: clear the orphaned BLE PendingIntent scan left by the disabled `whisperjoin.v2`, and 17.7 days of accumulated
+  state. See [analysis-2026-12-20.md](analysis-2026-12-20.md).
+- Applied: `adb reboot`. Boot completed in under 1 minute.
+- Result: the GATT scanner map went from 3 entries to 1. The **whisperjoin.v2 scan is gone**. The `android.uid.system` BALANCED scan
+  for service data `FCDC` is **re-registered at boot** (owner still unknown). The remote is still bonded.
+- State 4 minutes after boot: used RAM 1.37 GB, **swap already 375 MB used**, and MemAvailable 770 MB (650 MB before the reboot).
+  185 process starts and 10 memory-killer kills during the boot storm. The older `whisperjoin.middleware.np` had already
+  registered its own BLE scanner (2 entries in the scanner map). Apps auto-started at boot include iPlayer and Channel 4.
+  **Conclusion:** memory pressure is structural (it returns within minutes of boot), not a slow build-up. A reboot only
+  clears the orphaned scan.
+- Revert: n/a.
+
+## 2026-12-20: disable whisperjoin, speed up animations
+
+**1. Disabled `com.amazon.whisperjoin.middleware.v2.np`** (Amazon Wi-Fi Simple Setup / Frustration-Free Setup over BLE)
+
+- Why: crash-looping (57 restarts in 17 days, exponential back-off), and the suspected source of constant BLE scanning
+  (124 random-address BLE device entries in the Bluetooth DB, a new one every ~15–20 s) that competes with the
+  BLE remote. See [findings-2026-12-20.md](findings-2026-12-20.md).
+- Side effect: the TV can no longer automatically set up other Amazon/smart-home devices (Echo, smart plugs, etc.)
+  over Bluetooth. Re-enable temporarily if you need that.
+- Applied:
+  ```sh
+  adb shell pm disable-user --user 0 com.amazon.whisperjoin.middleware.v2.np
+  adb shell am force-stop com.amazon.whisperjoin.middleware.v2.np
+  ```
+- Verified: listed in `pm list packages -d`, process no longer running.
+- Revert: `adb shell pm enable com.amazon.whisperjoin.middleware.v2.np`
+- Follow-up: after an evening's use, check `adb shell dumpsys bluetooth_manager | grep 'Metadata created'`.
+  Before the change, the most recent burst was 12-19 21:15–21:25 (while the TV was in use). If new entries keep
+  appearing, whisperjoin wasn't the scanner.
+
+**2. Animation scales 1.0 → 0.5**
+
+- Why: makes UI transitions take half as long, so the UI feels more responsive. No functional downside.
+- Before: `window_animation_scale=1.0`, `transition_animation_scale=1.0`, `animator_duration_scale` unset (default 1.0).
+- Applied:
+  ```sh
+  adb shell settings put global window_animation_scale 0.5
+  adb shell settings put global transition_animation_scale 0.5
+  adb shell settings put global animator_duration_scale 0.5
+  ```
+- Revert:
+  ```sh
+  adb shell settings put global window_animation_scale 1.0
+  adb shell settings put global transition_animation_scale 1.0
+  adb shell settings delete global animator_duration_scale
+  ```
+- These can also be changed in Settings → My Fire TV → Developer Options.
+
+---
+
+<sub>tcl_tv v0.1.0 · https://github.com/andyb2000/tcl_tv · Author: Andy Brown (https://github.com/andyb2000) and contributors · Licence: CC BY-SA 4.0</sub>

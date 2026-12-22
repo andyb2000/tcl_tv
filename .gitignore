@@ -1,0 +1,13 @@
+# Firmware images and extracted content (multi-GB)
+firmware/
+*.zip
+*.img
+*.bin
+*.pkg
+
+# Local secrets / device identifiers
+.env
+local/
+
+# Python bytecode
+__pycache__/
