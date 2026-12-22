@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later. Leanback launcher banner (16:9). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#FF1E3A5F" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M110,40h100v62h-100z" />
+    <path android:fillColor="#FF1E3A5F" android:pathData="M116,46h88v50h-88z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M140,110h40v6h-40z" />
+    <path android:fillColor="#FF8FB8E8" android:pathData="M40,140h240v8h-240z" />
+</vector>

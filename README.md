@@ -94,6 +94,7 @@ Cube on an HDMI input) and keep the TV itself for Freely and live TV.
 | [docs/firmware.md](docs/firmware.md) | Why there's no downloadable firmware, and what adb can read instead |
 | [devices/](devices/) | Device database: one page per TV model |
 | [scripts/](scripts/) | Read-only collection scripts (specs, snapshots, remote test, LAN discovery, IR tables) |
+| [android/tv-helper/](android/tv-helper/) | TV Helper: sideloaded app + helper that opens Freely's guide directly, closes Freely after use, logs remote codes ([ADR](docs/adr/0001-tv-helper-app.md)) |
 
 ## Getting connected (adb)
 
@@ -169,7 +170,7 @@ Contributions are accepted under the same licences as the rest of the project (b
 
 Copyright © 2026 Andy Brown and contributors.
 
-- **Code** (everything in [scripts/](scripts/)): [GNU GPL v3.0 or later](LICENSE).
+- **Code** (everything in [scripts/](scripts/) and [android/](android/)): [GNU GPL v3.0 or later](LICENSE).
 - **Documentation and data** (this README, [docs/](docs/), [devices/](devices/)):
   [Creative Commons Attribution-ShareAlike 4.0](LICENSE-DOCS) (CC BY-SA 4.0).
 

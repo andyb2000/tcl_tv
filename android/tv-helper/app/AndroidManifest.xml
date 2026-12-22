@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- tcl_tv v0.1.0 - https://github.com/andyb2000/tcl_tv
+     Author: Andy Brown (https://github.com/andyb2000) and contributors
+     SPDX-License-Identifier: GPL-3.0-or-later
+     TV Helper: see docs/adr/0001-tv-helper-app.md -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.andyb2000.tvhelper"
+    android:versionCode="1"
+    android:versionName="0.1.0">
+
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="30" />
+
+    <!-- Protection level "normal" on Fire OS 8: granted at install. Lets us send Freely its Guide/Live requests. -->
+    <uses-permission android:name="com.amazon.tv.permission.LAUNCH_OPAPP" />
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <queries>
+        <package android:name="com.vewd.core.opapp" />
+    </queries>
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@drawable/ic_launcher"
+        android:banner="@drawable/banner"
+        android:allowBackup="false"
+        android:theme="@android:style/Theme.DeviceDefault">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Started by the helper with "am start", string extra action = guide, live or home.
+             Exported on purpose; it can only open Freely, which is harmless. -->
+        <activity
+            android:name=".OpenFreelyActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+    </application>
+</manifest>

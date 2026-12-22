@@ -1,0 +1,22 @@
+# TV Helper rules (android/tv-helper/README.md). One rule per line; # starts a comment.
+#
+#   key  <linux key code>    <action>     key codes: scripts/input-probe.sh, or the "key" lines in tvhelper.log
+#   scan <IR scancode, hex>  <action>     raw IR codes from the TV's receiver, e.g. 1a0c = RC5 address 26, command 12
+#   close_after <package> <seconds>       force-stop an app this long after it leaves the screen
+#   log_keys 1|0                          log every key press and scancode to tvhelper.log
+#
+# Actions: freely guide | freely live | freely home | hdmi 1-4 | key KEYCODE_... | sleep | start <pkg/.Activity> | log
+#
+# Note: Fire OS still handles keys itself (getevent only watches). For Guide that means Amazon's Live TV relay also runs;
+# see the ADR, section 5, "Open question for G1".
+
+# Fire TV remote: Guide (KEY_PROGRAM) → Freely's guide, directly
+key 362 freely guide
+
+# Fire TV remote: Live (code 644). Off until tested: Fire OS also handles Live natively.
+# key 644 freely live
+
+# Close Freely a minute after leaving it (frees ~107 MB)
+close_after com.vewd.core.opapp 60
+
+log_keys 1

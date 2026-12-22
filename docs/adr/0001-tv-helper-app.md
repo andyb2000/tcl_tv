@@ -1,6 +1,6 @@
 # ADR 0001: TV Helper, a sideloaded app for the TCL Fire TV
 
-- **Status:** Proposed (for the owner's review; no code written yet)
+- **Status:** Accepted (owner, 2026-12-22). Stage 1 in progress
 - **Date:** 2026-12-22
 - **Applies to:** TCL Fire TV `AFTMA475B1` (`ginzaeu`), Fire OS 8.1.8.6 / Android 11. May work on other Fire OS 8 TVs; untested.
 - **Code:** [`android/tv-helper/`](../../android/tv-helper/) (GPL-3.0-or-later, like `scripts/`)
@@ -29,7 +29,7 @@ about 500 MB, and Fire OS's memory killer (lmkd) runs constantly. Measured on 20
 
 Build **TV Helper** in two parts:
 
-1. **The helper**: a small shell program that runs as the adb `shell` user (target: under 2 MB RSS). It watches the
+1. **The helper**: a small shell program that runs as the adb `shell` user (target: under 10 MB RSS in total). It watches the
    remote and IR input devices and carries out actions from a fixed list, according to a rules file.
 2. **The app**: a minimal Android app (no resident process, target APK under 100 KB). It:
    - declares `LAUNCH_OPAPP` and sends Freely its "Guide" and "Live" requests directly;
@@ -47,7 +47,7 @@ Build **TV Helper** in two parts:
 | G4 | **Rules**: key or IR scancode → action (open Freely guide, Live, switch to HDMI *n*, sleep/off, inject keys, launch app) | Configurable without rebuilding |
 | G5 | **Remote log**: every key and scancode with timestamps, viewable on screen or over adb | Helps tell lost presses from slow handling, and when teaching a universal remote |
 | G6 | **Survive reboots** without a PC or home server | Helper running ≤ 60 s after boot |
-| G7 | **Stay light** | Helper < 2 MB RSS and ~0% CPU while idle; app not resident |
+| G7 | **Stay light** | Helper processes (shell, `getevent`, `awk`, `logcat`) < 10 MB RSS in total and ~0% CPU while idle; app not resident |
 
 Later, once G1/G2 are proven: **G8**, disable Amazon's Live TV app (the relay *and* the restart storm), if Freely,
 power-on and input switching still work without it. This is a separate, reversible change, made with the owner's
@@ -79,6 +79,20 @@ sign-off and logged in [changes.md](../changes.md).
 (a) disable just the relay screen (`pm disable com.amazon.tv.livetv/.GuideWrapperActivity`), if Fire OS lets the shell do
 that, so Guide does nothing natively and the helper takes over; (b) let both run, the helper winning the race; (c) use a
 spare universal-remote code instead of Guide.
+
+### 5.1 The request Freely expects (from the Live TV app's and Freely's code, Fire OS 8.1.8.6)
+
+`com.amazon.tv.opappmanager.OPEN_OPAPP` to `com.vewd.core.opapp/.OpAppActivity`, `FLAG_ACTIVITY_NEW_TASK`, with extras:
+
+| Extra | Type | Guide | Notes |
+|---|---|---|---|
+| `app_id` | int | `400` | Freely's HbbTV application id (`KnownOpAppIds.getFreelyId()` = app 400, org 880) |
+| `org_id` | int | `880` | |
+| `input_id` | String | `com.vewd.core.tis/.TerrestrialHbbTvInputService` | |
+| `startup_location` | String | `opapp-epg` | Others: `opapp-homemenu`, `opapp-settings`, `opapp-select-channel` |
+| `launch_location` | String | `epg_rcu_key` | Others: `tv_rcu_key` (Live), `number_rcu_key`, `opapp_rcu_key`, `homepage`, `powerup` |
+
+Freely also accepts `app_btn=true` (its "Freely button" workaround), which fills in the ids and opens its home menu.
 
 ## 6. Security: read this before installing
 
@@ -120,7 +134,7 @@ TV Helper is **sideloaded** (installed over adb, not from an app store) and work
 **Stage 3**: universal-remote rules (spare codes → HDMI 1, discrete off), then the G8 trial.
 
 **Build:** plain Android SDK tools (`aapt2`, `javac`, `d8`, `apksigner`) driven by a shell script, with **no Gradle**:
-fast, small, and light on the build machine. Java 17, `minSdk 30`, `targetSdk 30`. The ADB client (connect, RSA auth,
+fast, small, and light on the build machine. Java 17 compiler at Java 8 language level, `minSdk 30`, `targetSdk 30`, package `io.github.andyb2000.tvhelper`. The ADB client (connect, RSA auth,
 `shell:`) is small and will be written in-tree; if a library is vendored instead, its licence must be GPL-compatible.
 
 ## 9. Consequences
