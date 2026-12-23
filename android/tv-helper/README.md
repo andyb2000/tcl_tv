@@ -6,8 +6,9 @@ Freely after use, logs remote and IR codes, and lets spare remote codes trigger 
 
 Design and reasoning: [docs/adr/0001-tv-helper-app.md](../../docs/adr/0001-tv-helper-app.md).
 
-**Status: stage 1 (prototype).** The helper is started from a computer and runs until the TV reboots. Starting by itself
-at boot comes in stage 2.
+**Status: in daily use on the developer's TV (stage 1).** Guide opens Freely's guide first time, every time. The helper runs
+until the TV reboots; to have it start again by itself, let an always-on machine with adb access start it (see
+[Start at boot](#start-at-boot)). **Fire OS blocks adb connections from the TV itself**, so the app can't do this.
 
 > ## ⚠️ Security: read before installing
 >
@@ -17,6 +18,8 @@ at boot comes in stage 2.
 >   accept an adb prompt you didn't start.
 > - The helper runs with adb's powers (it can press keys, stop apps, read logs). It only runs the fixed actions listed
 >   below, with checked arguments, opens no network ports, and sends nothing anywhere.
+> - Whatever starts it at boot (Home Assistant, a computer) holds an approved adb key for the TV. Anything that can
+>   control that machine can control the TV.
 > - It relies on undocumented Amazon/Vewd internals that a Fire OS update can change. Full notes: ADR section 6.
 
 ## What's here
@@ -53,6 +56,48 @@ adb connect <tv-ip>:5555
 ```
 
 The app also appears in *Your Apps* as **TV Helper**, with buttons to test the Freely requests.
+
+`start` does nothing if the helper is already running, so it's safe to repeat.
+
+## Start at boot
+
+The helper stops when the TV reboots or loses power. Nothing on the TV can start it again: there's no root, and Fire OS
+refuses adb connections that start on the TV itself (tested: the adb handshake to `127.0.0.1:5555` or the TV's own
+address gets no reply from the TV, but works from any other machine). So let an always-on machine that already has adb
+access run:
+
+```sh
+adb -s <tv-ip>:5555 shell sh /data/local/tmp/tvhelper/tvhelper.sh start
+```
+
+With **Home Assistant**'s Android Debug Bridge integration, an automation like this does it after a reboot and every
+10 minutes as a safety net (replace `media_player.fire_tv` with your TV's entity):
+
+```yaml
+alias: TV Helper keep running
+mode: single
+triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: state
+    entity_id: media_player.fire_tv
+    from: unavailable
+    for: "00:00:30"
+  - trigger: time_pattern
+    minutes: "/10"
+conditions:
+  - condition: not
+    conditions:
+      - condition: state
+        entity_id: media_player.fire_tv
+        state: unavailable
+actions:
+  - action: androidtv.adb_command
+    target:
+      entity_id: media_player.fire_tv
+    data:
+      command: sh /data/local/tmp/tvhelper/tvhelper.sh start
+```
 
 ## Rules
 

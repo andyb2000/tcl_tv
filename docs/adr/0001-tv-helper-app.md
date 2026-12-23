@@ -1,7 +1,9 @@
 # ADR 0001: TV Helper, a sideloaded app for the TCL Fire TV
 
-- **Status:** Accepted (owner, 2026-12-22). Stage 1 in progress
-- **Date:** 2026-12-22
+- **Status:** Accepted (owner, 2026-12-22). **Amended 2026-12-23:** the helper is started at boot by another machine over
+  adb (e.g. Home Assistant), not by the app, because Fire OS refuses adb connections from the TV itself (§10). Stage 1
+  is in daily use on the TV.
+- **Date:** 2026-12-22 (amended 2026-12-23)
 - **Applies to:** TCL Fire TV `AFTMA475B1` (`ginzaeu`), Fire OS 8.1.8.6 / Android 11. May work on other Fire OS 8 TVs; untested.
 - **Code:** [`android/tv-helper/`](../../android/tv-helper/) (GPL-3.0-or-later, like `scripts/`)
 
@@ -21,9 +23,11 @@ about 500 MB, and Fire OS's memory killer (lmkd) runs constantly. Measured on 20
   protection level is *normal*, so any app that declares it gets it. The adb shell does not have it.
 - **What the adb shell may do.** The `shell` user (adb) can read input devices (`getevent`, group `input`), inject keys
   (`input keyevent`), force-stop apps, enable or disable packages for user 0, and read logs. An ordinary app can do none
-  of these. Nothing can start a shell process at boot without root.
+  of these. Nothing on the TV can start a shell process at boot without root, and Fire OS refuses adb connections that
+  start on the TV itself (§10.2), so the helper has to be started from another machine.
 - **The universal remote (One For All URC 7985)** can send IR codes the TV doesn't act on. The TV's IR receiver reports raw
-  RC5 scancodes (`MSC_SCAN`), so spare codes could trigger actions, if unmapped codes are reported too (to be tested).
+  RC5 scancodes (`MSC_SCAN`), so spare codes could trigger actions, if unmapped codes are reported too (still to be
+  tested). Codes in other formats or for other devices never reach Android at all (§10.4).
 
 ## 2. Decision
 
@@ -33,9 +37,12 @@ Build **TV Helper** in two parts:
    remote and IR input devices and carries out actions from a fixed list, according to a rules file.
 2. **The app**: a minimal Android app (no resident process, target APK under 100 KB). It:
    - declares `LAUNCH_OPAPP` and sends Freely its "Guide" and "Live" requests directly;
-   - at boot (`BOOT_COMPLETED`), connects to the TV's **own** adb service (`127.0.0.1:5555`) and starts the helper. Its adb
-     key is approved once on the TV screen. After that no PC or home server is needed;
-   - writes the helper's rules file over that adb session, and shows a simple settings and status screen (leanback).
+   - shows a simple test screen (leanback).
+3. **Starting and setup** (amended 2026-12-23): `install.sh` copies the helper and its rules file to the TV over adb. At
+   boot the helper is started over the network by an always-on machine that already has adb access, such as Home
+   Assistant's Android Debug Bridge integration (`tvhelper.sh start` does nothing if it's already running).
+   *Originally:* the app would connect to the TV's own adb service (`127.0.0.1:5555`) at boot and start the helper itself.
+   Built and tried in app 0.2.0; Fire OS blocks it (§10.2), so it was removed in 0.1.1.
 
 ## 3. Goals
 
@@ -46,7 +53,7 @@ Build **TV Helper** in two parts:
 | G3 | **Close Freely after use**: force-stop it ~60 s after you leave it (frees ~107 MB) | Freely gone from `ps` 60–70 s after leaving; relaunches normally |
 | G4 | **Rules**: key or IR scancode → action (open Freely guide, Live, switch to HDMI *n*, sleep/off, inject keys, launch app) | Configurable without rebuilding |
 | G5 | **Remote log**: every key and scancode with timestamps, viewable on screen or over adb | Helps tell lost presses from slow handling, and when teaching a universal remote |
-| G6 | **Survive reboots** without a PC or home server | Helper running ≤ 60 s after boot |
+| G6 | **Survive reboots** (amended: started by an always-on machine over adb; on the TV alone this is impossible, §10.2) | Helper running ≤ 60 s after the TV is back on the network |
 | G7 | **Stay light** | Helper processes (shell, `getevent`, `awk`, `logcat`) < 10 MB RSS in total and ~0% CPU while idle; app not resident |
 
 Later, once G1/G2 are proven: **G8**, disable Amazon's Live TV app (the relay *and* the restart storm), if Freely,
@@ -68,17 +75,18 @@ sign-off and logged in [changes.md](../changes.md).
  IR receiver ┼─ getevent ─→ helper (shell user) ──┼─ input keyevent (HDMI 1, sleep, …)
              │   reads rules.conf                 └─ am force-stop (close Freely after use)
              │
- Boot: app ─── adb 127.0.0.1:5555 ──→ writes /data/local/tmp/tvhelper/rules.conf, starts the helper (setsid nohup)
+ Boot: Home Assistant / a computer ── adb over the network ──→ tvhelper.sh start (setsid nohup)
+ Setup: install.sh ── adb ──→ /data/local/tmp/tvhelper/ (helper, rules.conf)
 ```
 
-- Only the app writes the rules file, through its own adb session. The helper runs **fixed actions** with fixed
-  arguments from that file. It never runs arbitrary commands from other apps, and nothing reaches it from the network.
+- Only adb (`install.sh`) writes the rules file; apps can't write to `/data/local/tmp`. The helper runs **fixed actions**
+  with checked arguments from that file. It never runs arbitrary commands from other apps, and nothing reaches it from the network.
 - The app's exported entry points do only harmless things: open the Freely guide, go to Live.
 
-**Open question for G1:** Fire OS still handles the Guide key itself. Options, to be settled by test (§8):
-(a) disable just the relay screen (`pm disable com.amazon.tv.livetv/.GuideWrapperActivity`), if Fire OS lets the shell do
-that, so Guide does nothing natively and the helper takes over; (b) let both run, the helper winning the race; (c) use a
-spare universal-remote code instead of Guide.
+**G1, settled 2026-12-23:** Fire OS still handles the Guide key itself, and its relay's late second request closes the
+guide again. (a) disabling just the relay screen is refused for the shell; (b) letting both run fails for that reason.
+Chosen: the Guide rule force-stops the Live TV app around the press (§10.1). (c) a spare universal-remote code is still
+an option once the URC arrives.
 
 ### 5.1 The request Freely expects (from the Live TV app's and Freely's code, Fire OS 8.1.8.6)
 
@@ -96,16 +104,18 @@ Freely also accepts `app_btn=true` (its "Freely button" workaround), which fills
 
 ## 6. Security: read this before installing
 
-TV Helper is **sideloaded** (installed over adb, not from an app store) and works by **using adb on the TV itself**.
+TV Helper is **sideloaded** (installed over adb, not from an app store) and its helper runs with **adb's powers**, started
+over adb from another machine.
 
 - **Network adb must stay on** (Developer Options → ADB debugging). Anyone on your network can try to connect to port
   5555. Each new computer needs approval on the TV screen, but an approved key stays approved. Only use this on a network
   you trust, and never accept an adb prompt you didn't start.
-- **Approving the app's adb key gives the app the same powers as a computer running adb**: install and remove apps, read
-  logs, press keys, change settings. TV Helper only uses the narrow set above, but you are trusting its code, so build it
-  from source if you can and read it first.
-- To revoke: Developer Options → *Revoke USB debugging authorisations*, or uninstall the app (the helper stops at the next
-  reboot or with `adb shell pkill -f tvhelper`).
+- **The helper runs as the adb shell user**: it could install and remove apps, read logs, press keys and change settings.
+  It only runs the fixed actions in §5, but you are trusting its code, so read it first (it's one short script).
+- **Whatever starts it at boot holds an approved adb key** (Home Assistant, a computer). Anything that can control that
+  machine can control the TV. The app itself has no adb key and no network permission.
+- To stop it: `install.sh stop` or `install.sh uninstall`. It also stops at the next reboot if nothing starts it again.
+  To revoke adb keys: Developer Options → *Revoke USB debugging authorisations*.
 - It relies on undocumented Amazon internals (`OPEN_OPAPP`, `opapp_rcu_key`). A Fire OS update can break it; it should
   then do nothing rather than misbehave.
 - No telemetry, no network access, no data leaves the TV. The remote log stays on the TV.
@@ -114,35 +124,79 @@ TV Helper is **sideloaded** (installed over adb, not from an app store) and work
 
 | Option | Why not (alone) |
 |---|---|
-| Shell script only | Can't open Freely (no `LAUNCH_OPAPP`), and can't start at boot |
+| Shell script only | Can't open Freely (no `LAUNCH_OPAPP`) |
+| App starts the helper over local adb (`127.0.0.1:5555`) | Was the original stage 2. **Fire OS blocks it** (§10.2) |
 | App only | An app can't read input devices, inject keys or force-stop apps |
 | Accessibility service (as key remappers do) | Could swallow Guide before Fire OS acts, if Fire OS 8 allows it. ~20 MB resident and a settings change to enable. **Fallback** if §8 test 1 fails |
-| Shizuku | Same shell-user idea, but self-start needs Android 11 wireless-debugging pairing, which Fire OS may not offer; a larger dependency |
-| Home Assistant over adb | Works for force-stop, can't open Freely's guide (no permission); needs a home server |
+| Shizuku | Same shell-user idea; starting it needs adb from the device itself or wireless-debugging pairing, which Fire OS doesn't offer; a larger dependency |
+| Home Assistant over adb, alone | Works for force-stop, can't open Freely's guide (no permission), and too slow to react to keys. **Used to start the helper at boot** (amended stage 2) |
 | Root | Not available on retail Fire OS |
 
 ## 8. Plan
 
 **Stage 0: tests before coding** (TV free for ~10 min; nothing kept without sign-off)
-1. Can the shell disable only `GuideWrapperActivity`? Revert at once with `pm enable`.
-2. Throwaway test app: does `OPEN_OPAPP` + `epg_rcu_key` show Freely's guide at once? Same for `tv_rcu_key`.
+1. Can the shell disable only `GuideWrapperActivity`? Revert at once with `pm enable`. **No: refused (§10.1).**
+2. Throwaway test app: does `OPEN_OPAPP` + `epg_rcu_key` show Freely's guide at once? Same for `tv_rcu_key`. **Guide: yes,
+   under 1 s (§10.1). Live: not tested yet.**
 3. Freely's own menu route to the guide, timed, for comparison.
-4. (When the universal remote arrives) does the IR receiver report `MSC_SCAN` for unmapped RC5 codes?
+4. (When the universal remote arrives) does the IR receiver report `MSC_SCAN` for unmapped RC5 codes? Foreign codes:
+   never reported (§10.4).
 
-**Stage 1: prototype** (helper started from a PC): G1–G3, G5.
-**Stage 2: app v1**: boot start over local adb (G6), rules (G4), settings screen, the security notes in the README.
+**Stage 1: prototype** (helper started from a PC): G1–G3, G5. **Done 2026-12-23** for G1, G3, G5; G2 (Live) not yet.
+**Stage 2** (amended): boot start from an always-on machine over adb (G6), rules (G4), the security notes in the README.
+The planned in-app adb client and boot receiver were built (0.2.0) and removed (0.1.1): §10.2.
 **Stage 3**: universal-remote rules (spare codes → HDMI 1, discrete off), then the G8 trial.
 
 **Build:** plain Android SDK tools (`aapt2`, `javac`, `d8`, `apksigner`) driven by a shell script, with **no Gradle**:
-fast, small, and light on the build machine. Java 17 compiler at Java 8 language level, `minSdk 30`, `targetSdk 30`, package `io.github.andyb2000.tvhelper`. The ADB client (connect, RSA auth,
-`shell:`) is small and will be written in-tree; if a library is vendored instead, its licence must be GPL-compatible.
+fast, small, and light on the build machine. Java 17 compiler at Java 8 language level, `minSdk 30`, `targetSdk 30`,
+package `io.github.andyb2000.tvhelper`.
 
 ## 9. Consequences
 
 - Guide and Live stop depending on a 140 MB app surviving memory pressure.
 - Spare remote codes become programmable (direct HDMI 1, a true "off"), which a universal remote can't otherwise do here.
-- A small new attack surface (local adb), documented in §6 and opt-in.
+- Starting at boot depends on another always-on machine with adb access (documented in §6); without it, the helper
+  needs a manual `install.sh start` after each reboot.
 - Maintenance: Fire OS updates may need small fixes. The app must degrade to "do nothing".
+
+## 10. Findings, 2026-12-23 (installing and testing on the TV)
+
+### 10.1 Guide: first time, every time
+- App 0.1.0 installed; `LAUNCH_OPAPP` granted at install. From the home screen, Freely received the request 0.25 s after the
+  app started and opened its TV Guide tab, with the Live TV app not involved.
+- With the helper watching the Guide key (Linux code 362, delivered to Android as `KEYCODE_LIVE_TV`), each press still
+  started Amazon's relay as well. The helper's request reached Freely in under 1 s and the guide opened; the relay's own
+  request followed 4–7 s later and **closed the guide again**. Freely treats a second guide request as "close".
+- `pm disable com.amazon.tv.livetv/.GuideWrapperActivity` is **refused**: `SecurityException: Shell cannot change
+  component state`. Android 11 doesn't let the shell disable parts of a system app.
+- Fix: the Guide rule force-stops the Live TV app at the press, after sending Freely's request, and again 1 s and 3 s
+  later (`stop com.amazon.tv.livetv + freely guide + … after 3 stop com.amazon.tv.livetv`). Owner's test: the guide opens
+  first time, every time, and stays; Guide again closes it.
+- Keeping the Live TV app stopped all the time isn't practical: other apps restart it constantly (11 process starts in
+  about 3 minutes: services, broadcasts, content-provider queries). Disabling the whole package remains G8.
+
+### 10.2 Fire OS blocks adb from the TV itself
+- App 0.2.0 had an in-tree adb client (keystore RSA key, `127.0.0.1:5555`) and a boot job. Connecting failed with
+  "broken pipe", and adbd logged nothing.
+- From the TV's adb shell, the adb opening handshake (`CNXN`) sent to `127.0.0.1:5555` **and** to the TV's own LAN
+  address got no reply. The same bytes from another machine on the LAN got adbd's `AUTH` reply at once.
+- So Fire OS refuses adb connections that start on the device, whatever the address. This rules out every "the TV starts
+  its own helper" design (in-app adb, Shizuku-style starters). The boot start moved to another machine (§2, item 3).
+
+### 10.3 Helper reliability
+- The helper died by itself a minute or so after use. Cause: killing a sleeping `close_after` timer subshell took the
+  whole helper down when the timer's `sleep` ended (reproduced on the TV with a 5 s timer, with and without traps).
+  Timers are no longer killed: each holds a ticket, and coming back to the app clears it.
+- `start` now checks that the saved pid really is the helper (`/proc/<pid>/cmdline`), so a stale pid after a reboot
+  can't make it think it's already running.
+
+### 10.4 IR: the receiver filters foreign codes
+- With key logging on, a universal remote set to another device (a media-centre profile) produced **no events at all**
+  on the TV's IR input device, in the helper or in a raw `getevent` capture.
+- Amazon's NEC Fire TV code set (customer code `0x027D`, in the TV's standby tables) also produced nothing: UK TVs set
+  `ro.odm.ir.protocol=rc5`.
+- So only the TV's own RC5 codes (address 26 seen so far) can reach a `scan` rule. Whether it reports **unused** address-26
+  commands is still open, to test with the URC 7985.
 
 ---
 

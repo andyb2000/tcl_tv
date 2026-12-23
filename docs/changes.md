@@ -2,7 +2,7 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
-## 2026-12-23 18:22: install TV Helper 0.1.0 (stage 1, see [ADR 0001](adr/0001-tv-helper-app.md))
+## 2026-12-23 18:22–19:21: install TV Helper (now 0.1.1; stage 1, see [ADR 0001](adr/0001-tv-helper-app.md))
 
 - Why: the Guide key goes through Amazon's Live TV app, which the low-memory killer often stops mid-start, so presses are lost.
 - Applied: `android/tv-helper/install.sh install` (APK `io.github.andyb2000.tvhelper`; helper files in
@@ -22,6 +22,10 @@ Newest first. Each entry: what, why, exact commands, how to revert.
   second request never arrives. Revert: `install.sh stop`; Live TV restarts on its own when needed.
 - 18:45 helper fix deployed: it had been stopping by itself about 60 s after you returned to Freely (a bug in its
   "close Freely after leaving" timer). Restarted with the fix. No other change on the TV.
+- 19:10 app 0.2.0 (adb client + boot start) installed to try starting the helper at boot from the TV itself. Fire OS
+  blocks adb connections from the TV, so it can't work. 19:20: 0.2.0 **uninstalled** (deleting its keystore adb key, which
+  the TV never approved) and 0.1.1 installed (0.1.0 plus updated text). `tvhelper.sh` updated (stale-pid check) and the
+  helper restarted from the laptop. Boot start is to come from an always-on machine over adb (README, "Start at boot").
 
 ## 2026-12-22 20:36–20:51: disable more apps for memory (owner's decision: apps move to an external streaming player)
 

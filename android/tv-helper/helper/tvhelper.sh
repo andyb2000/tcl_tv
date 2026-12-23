@@ -130,7 +130,14 @@ watch_foreground() {
     log "foreground watcher ended"
 }
 
-running() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+# Running = the saved pid is alive *and* is this script (after a reboot the old pid can belong to something else).
+running() {
+    [ -f "$PIDF" ] || return 1
+    p=$(cat "$PIDF")
+    kill -0 "$p" 2>/dev/null || return 1
+    case "$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)" in *tvhelper.sh*) return 0 ;; esac
+    return 1
+}
 
 run() {
     echo $$ > "$PIDF"

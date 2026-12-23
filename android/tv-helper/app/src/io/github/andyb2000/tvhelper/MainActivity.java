@@ -15,8 +15,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
- * Stage 1 screen: test buttons for the direct Freely requests, and what the helper is. The helper itself is installed
- * and started from a computer (android/tv-helper/install.sh) until stage 2 adds the on-TV adb connection.
+ * Test buttons for the direct Freely requests, and what the helper is. The helper is installed and started over adb from
+ * another machine (android/tv-helper/install.sh, or Home Assistant at boot): Fire OS refuses adb connections that start
+ * on the TV itself, so the app can't start it.
  */
 public class MainActivity extends Activity {
     private TextView status;
@@ -40,8 +41,9 @@ public class MainActivity extends Activity {
         intro.setTextSize(16);
         intro.setPadding(0, dp(8), 0, dp(16));
         intro.setText("Opens Freely's guide and Live directly, instead of through Amazon's Live TV app. "
-                + "Use the buttons to test. The remote-watching helper is installed from a computer for now: "
-                + "see android/tv-helper/README.md.");
+                + "Use the buttons to test. The remote-watching helper is installed and started over adb from "
+                + "another machine (a computer or Home Assistant): Fire OS blocks adb from the TV itself. "
+                + "See android/tv-helper/README.md.");
         col.addView(intro);
 
         LinearLayout row = new LinearLayout(this);
