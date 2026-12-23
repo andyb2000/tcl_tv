@@ -5,13 +5,16 @@
 #   close_after <package> <seconds>       force-stop an app this long after it leaves the screen
 #   log_keys 1|0                          log every key press and scancode to tvhelper.log
 #
-# Actions: freely guide | freely live | freely home | hdmi 1-4 | key KEYCODE_... | sleep | start <pkg/.Activity> | log
+# Actions: freely guide | freely live | freely home | hdmi 1-4 | key KEYCODE_... | sleep | start <pkg/.Activity>
+#          | stop <pkg> (force-stop) | log
+# Chain actions with " + "; "after N <action>" runs that one N seconds (1-30) later.
 #
-# Note: Fire OS still handles keys itself (getevent only watches). For Guide that means Amazon's Live TV relay also runs;
-# see the ADR, section 5, "Open question for G1".
+# Note: Fire OS still handles keys itself (getevent only watches). For Guide that means Amazon's Live TV relay also runs,
+# and its own request reaches Freely 4-7 s later and closes the guide again. Fire OS won't let adb switch off just the
+# relay screen, so the Guide rule force-stops the Live TV app around the press instead.
 
-# Fire TV remote: Guide (KEY_PROGRAM) → Freely's guide, directly
-key 362 freely guide
+# Fire TV remote: Guide (KEY_PROGRAM) → Freely's guide, directly; stop Amazon's slow Live TV relay
+key 362 stop com.amazon.tv.livetv + freely guide + stop com.amazon.tv.livetv + after 1 stop com.amazon.tv.livetv + after 3 stop com.amazon.tv.livetv
 
 # Fire TV remote: Live (code 644). Off until tested: Fire OS also handles Live natively.
 # key 644 freely live

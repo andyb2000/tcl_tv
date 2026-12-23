@@ -66,12 +66,18 @@ log_keys 1|0
 ```
 
 Actions: `freely guide`, `freely live`, `freely home`, `hdmi 1`–`hdmi 4`, `key KEYCODE_…`, `sleep`,
-`start <package/.Activity>`, `log`.
+`start <package/.Activity>`, `stop <package>` (force-stop), `log`. Chain them with ` + `; `after N <action>` runs one
+N seconds (1–30) later, e.g. `key 362 freely guide + after 3 stop com.amazon.tv.livetv`.
 
 Find codes with `./install.sh log` (every press is logged) or [`scripts/input-probe.sh`](../../scripts/input-probe.sh).
 
-**Known limitation:** Fire OS still handles each key itself; the helper only watches. For Guide, Amazon's relay also
-runs (and may open the guide a second time). How to stop that is still being tested (ADR section 5).
+**Known limitation:** Fire OS still handles each key itself; the helper only watches. For Guide, Amazon's Live TV relay
+also runs, and its own request reaches Freely 4–7 s later and closes the guide again. Fire OS won't let adb switch off
+just the relay (`pm disable` of the component is refused), so the example Guide rule force-stops `com.amazon.tv.livetv`
+at the press and again 1 s and 3 s later. Tested: the guide opens first time and stays; Guide again closes it.
+
+**IR:** the TV's receiver only passes on codes in the TV's own IR format (RC5, address 26 seen so far). Codes for other
+devices never reach Android, so `scan` rules can only use the TV's own codes.
 
 ## Uninstall
 

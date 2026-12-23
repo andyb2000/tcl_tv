@@ -2,6 +2,27 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
+## 2026-12-23 18:22: install TV Helper 0.1.0 (stage 1, see [ADR 0001](adr/0001-tv-helper-app.md))
+
+- Why: the Guide key goes through Amazon's Live TV app, which the low-memory killer often stops mid-start, so presses are lost.
+- Applied: `android/tv-helper/install.sh install` (APK `io.github.andyb2000.tvhelper`; helper files in
+  `/data/local/tmp/tvhelper`, set to mode 700/600), then `install.sh start`. Rules: the example set (Guide key 362 → Freely
+  guide; close Freely 60 s after leaving it; key logging on).
+- `com.amazon.tv.permission.LAUNCH_OPAPP` was granted at install. Direct test from the home screen: Freely received the
+  guide request 0.25 s after the app started and showed its TV Guide, with the Live TV app not involved.
+- The helper doesn't survive a reboot (stage 1); it runs as the adb shell user, ~17 MB in total.
+- Revert: `android/tv-helper/install.sh uninstall` (stops the helper, removes its files and the app).
+- 18:25 test with the Guide key: the helper's request reached Freely in under 1 s, but Fire OS's own Live TV relay still
+  ran and sent a second request 4–7 s later, which closed the guide again. The helper was stopped (`install.sh stop`);
+  the app stays installed. Next step: stop the Guide key starting the Live TV relay.
+- 18:28 `pm disable com.amazon.tv.livetv/.GuideWrapperActivity` was **refused** ("Shell cannot change component state"):
+  Android 11 doesn't let adb switch off parts of a system app. Nothing changed.
+- 18:31 helper updated (`stop <pkg>` action, action chains) and restarted. The Guide rule now force-stops
+  `com.amazon.tv.livetv` at the press, after sending Freely's guide request, and again 1 s and 3 s later, so the relay's late
+  second request never arrives. Revert: `install.sh stop`; Live TV restarts on its own when needed.
+- 18:45 helper fix deployed: it had been stopping by itself about 60 s after you returned to Freely (a bug in its
+  "close Freely after leaving" timer). Restarted with the fix. No other change on the TV.
+
 ## 2026-12-22 20:36–20:51: disable more apps for memory (owner's decision: apps move to an external streaming player)
 
 - Why: Freely leaves ~500 MB free at best, and lmkd runs a restart storm (~150 process starts in 14 min). The owner now runs

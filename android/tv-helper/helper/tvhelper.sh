@@ -47,9 +47,32 @@ do_action() {
             esac ;;
         sleep) input keyevent KEYCODE_SLEEP >/dev/null 2>&1 & ;;
         start) if valid_name "$2"; then am start -n "$2" >/dev/null 2>&1; else log "action refused: start $2"; fi ;;
+        stop) if valid_name "$2" && [ "${2#*/}" = "$2" ]; then am force-stop "$2" >/dev/null 2>&1
+              else log "action refused: stop $2"; fi ;;
         log|none) ;;
         *) log "action refused: $*" ;;
     esac
+}
+
+# Run a chain of actions separated by " + ". "after N <action>" waits N seconds (1-30) first, without holding up the rest.
+run_actions() {
+    cur=""
+    for w in "$@" +; do
+        if [ "$w" = + ]; then
+            if [ -n "$cur" ]; then
+                set -- $cur
+                if [ "$1" = after ]; then
+                    case "$2" in [1-9]|[12][0-9]|30) n=$2; shift 2; ( sleep "$n"; do_action "$@" ) & ;;
+                                 *) log "action refused: after $2" ;; esac
+                else
+                    do_action "$@"
+                fi
+            fi
+            cur=""
+        else
+            cur="$cur $w"
+        fi
+    done
 }
 
 load_config() {
@@ -69,7 +92,7 @@ load_config() {
 watch_keys() {
     getevent -qt 2>/dev/null | awk -v rules="$RULES" -f "$DIR/keys.awk" | while read -r kind rest; do
         case "$kind" in
-            ACT) log "action: $rest"; do_action $rest ;;
+            ACT) log "action: $rest"; ( run_actions $rest ) & ;;
             LOG) [ "$LOG_KEYS" = 1 ] && log "$rest" ;;
         esac
         rotate
@@ -81,22 +104,24 @@ watch_keys() {
 watch_foreground() {
     [ -n "$CLOSE_LIST" ] || return 0
     log "close-after:$CLOSE_LIST"
-    last=""
+    # Timers are never killed (killing a sleeping timer subshell took the whole helper down when its sleep ended).
+    # Each timer has a ticket; coming back changes the ticket, and a timer whose ticket has changed does nothing.
+    last=""; n=0
     logcat -b events -v raw -T 1 -s wm_set_resumed_activity:I 2>/dev/null | while read -r line; do
         comp=${line#*,}; comp=${comp%%,*}; pkg=${comp%%/*}
         valid_name "$pkg" || continue
         set -- $CLOSE_LIST
         while [ $# -ge 2 ]; do
             tgt=$1; secs=$2; shift 2
-            var=$(printf '%s' "$tgt" | tr -c 'A-Za-z0-9' '_')
-            eval "tp=\${timer_$var:-}"
-            if [ -n "$tp" ] && ! kill -0 "$tp" 2>/dev/null; then tp=""; fi
+            tf="$DIR/.timer_$(printf '%s' "$tgt" | tr -c 'A-Za-z0-9' '_')"
             if [ "$pkg" = "$tgt" ]; then
-                if [ -n "$tp" ]; then kill "$tp" 2>/dev/null; log "close-after: $tgt back in front, not closing"; fi
-                eval "timer_$var="
-            elif [ "$last" = "$tgt" ] && [ -z "$tp" ]; then
-                ( sleep "$secs"; am force-stop "$tgt"; log "close-after: closed $tgt ($secs s after leaving)" ) &
-                eval "timer_$var=$!"
+                if [ -s "$tf" ]; then : > "$tf"; log "close-after: $tgt back in front, not closing"; fi
+            elif [ "$last" = "$tgt" ] && [ ! -s "$tf" ]; then
+                n=$((n + 1)); ticket="$$.$n"; echo "$ticket" > "$tf"
+                ( sleep "$secs"
+                  if [ "$(cat "$tf" 2>/dev/null)" = "$ticket" ]; then
+                      : > "$tf"; am force-stop "$tgt"; log "close-after: closed $tgt ($secs s after leaving)"
+                  fi ) &
                 log "close-after: left $tgt for $pkg, closing in $secs s"
             fi
         done
@@ -109,6 +134,9 @@ running() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
 
 run() {
     echo $$ > "$PIDF"
+    set +f; rm -f "$DIR"/.timer_*; set -f   # drop timer tickets left by an earlier run
+    for s in HUP INT TERM PIPE QUIT USR1 USR2; do trap "log 'got SIG$s, exiting'; exit 1" "$s"; done
+    trap 'log "helper exiting"' EXIT
     rotate
     load_config
     log "started (pid $$), rules $RULES"
@@ -143,6 +171,6 @@ case "$1" in
             echo "TV Helper not running"
         fi ;;
     run) run ;;
-    action) shift; LOG_KEYS=1; do_action "$@"; echo "done: $*" ;;
+    action) shift; LOG_KEYS=1; run_actions "$@"; wait; echo "done: $*" ;;
     *) echo "usage: $0 start|stop|restart|status|action <words>" >&2; exit 2 ;;
 esac
