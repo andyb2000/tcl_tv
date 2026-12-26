@@ -27,6 +27,13 @@ rotate() {
 # Package/component names only: letters, digits, . _ / $ -
 valid_name() { case "$1" in ''|*[!A-Za-z0-9._/\$-]*) return 1 ;; esac; return 0; }
 
+# True when the TV is showing an HDMI input.
+on_hdmi() {
+    dumpsys activity activities 2>/dev/null | grep -m1 mResumedActivity \
+        | grep -q 'inputpreference.player.PassthroughPlayerActivity'
+}
+awake() { dumpsys power 2>/dev/null | grep -q 'mWakefulness=Awake'; }
+
 do_action() {
     case "$1" in
         freely)
@@ -38,6 +45,16 @@ do_action() {
             case "$2" in
                 [1-4]) input keyevent "KEYCODE_TV_INPUT_HDMI_$2" >/dev/null 2>&1 & ;;
                 *) log "action refused: hdmi $2" ;;
+            esac ;;
+        toggle)
+            # On an HDMI input → Freely live TV; anywhere else → HDMI n. One remote key flips between the two.
+            case "$2" in
+                [1-4]) if on_hdmi; then
+                           log "toggle: on HDMI, to Freely"; do_action freely live
+                       else
+                           log "toggle: to HDMI $2"; do_action hdmi "$2"
+                       fi ;;
+                *) log "action refused: toggle $2" ;;
             esac ;;
         key)
             case "$2" in
@@ -130,6 +147,37 @@ watch_foreground() {
     log "foreground watcher ended"
 }
 
+# Act on HDMI-CEC messages from other devices. Rule: cec <source logical address> <opcode> <action...>
+# e.g. "cec 4 0d hdmi 1": a Fire TV Cube (playback device 4) sends <Text View On> (0x0D) when it gets a Home press
+# and wants the TV; the TV itself refuses to switch (it reclaims active source), so the helper switches instead.
+# Amazon's CEC agent logs every received message; logcat's own regex keeps the shell from seeing anything else.
+# Skipped when the TV isn't awake or is already on an HDMI input; at most once per 5 s.
+watch_cec() {
+    grep -q '^cec ' "$RULES" 2>/dev/null || return 0
+    log "cec rules: $(grep '^cec ' "$RULES" | tr '\n' ';')"
+    lastfire=0
+    logcat -v raw -T 1 -e 'Received message: Source: 0x[0-9A-Fa-f]+; Destination: 0x0[0F]; Opcode: 0x' 2>/dev/null \
+    | while read -r line; do
+        src=${line#*Source: 0x}; src=${src%%;*}
+        op=${line#*Opcode: 0x}; op=${op%%;*}
+        case "$src$op" in *[!0-9A-Fa-f]*) continue ;; esac
+        src=$(printf '%x' "0x$src"); op=$(printf '%02x' "0x$op")
+        grep '^cec ' "$RULES" | while read -r _ rsrc rop act; do
+            [ "$(printf '%x' "0x$rsrc" 2>/dev/null)" = "$src" ] || continue
+            [ "$(printf '%02x' "0x$rop" 2>/dev/null)" = "$op" ] || continue
+            now=$(date +%s)
+            if [ $((now - lastfire)) -lt 5 ]; then continue; fi
+            if ! awake; then log "cec $src $op: TV not awake, ignored"; continue; fi
+            if on_hdmi; then log "cec $src $op: already on HDMI, ignored"; continue; fi
+            log "cec $src $op: action: $act"
+            ( run_actions $act ) &
+            echo "$now" > "$DIR/.cec_last"
+        done
+        [ -f "$DIR/.cec_last" ] && lastfire=$(cat "$DIR/.cec_last")
+    done
+    log "cec watcher ended"
+}
+
 # Running = the saved pid is alive *and* is this script (after a reboot the old pid can belong to something else).
 running() {
     [ -f "$PIDF" ] || return 1
@@ -141,7 +189,7 @@ running() {
 
 run() {
     echo $$ > "$PIDF"
-    set +f; rm -f "$DIR"/.timer_*; set -f   # drop timer tickets left by an earlier run
+    set +f; rm -f "$DIR"/.timer_* "$DIR"/.cec_last; set -f   # drop timer tickets left by an earlier run
     for s in HUP INT TERM PIPE QUIT USR1 USR2; do trap "log 'got SIG$s, exiting'; exit 1" "$s"; done
     trap 'log "helper exiting"' EXIT
     rotate
@@ -149,6 +197,7 @@ run() {
     log "started (pid $$), rules $RULES"
     getevent -i 2>/dev/null | grep -E '^add device|^  name:' | while read -r l; do log "input: $l"; done
     watch_foreground &
+    watch_cec &
     watch_keys
 }
 

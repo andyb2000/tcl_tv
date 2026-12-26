@@ -2,6 +2,24 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
+## 2026-12-24 17:20–17:51: TV Helper switches to an HDMI device that asks for the TV; Freely stays open
+
+Only the helper's own files in `/data/local/tmp/tvhelper` changed. No system settings or packages.
+
+- **17:20: new helper script and rules.** Added a CEC watcher (`cec <source> <opcode> <action>` rules) and a `toggle`
+  action. New rule `cec 4 0d hdmi 1`: when the HDMI 1 device (here a Fire TV Cube, CEC logical address 4) sends
+  `<Text View On>`, the helper switches the TV to HDMI 1. It ignores the message if the TV is asleep or already on
+  HDMI, and acts at most once every 5 s. The TV's own CEC handling refuses that switch (it takes active source back),
+  and its auto-wake setting stays off.
+  Tested: a Home press on the Cube (IR, through its USB receiver) switched the TV from Freely to HDMI 1 in about 9 s.
+- **17:51: Freely no longer closed 60 s after leaving it** (`close_after` rule commented out). With the streaming
+  apps on an external box, the TV can keep Freely in memory, so going back to it is a warm start.
+- Applied with: `adb push tvhelper.sh rules.conf …` then `install.sh rules helper/rules.conf.example`.
+- Revert: the 0.1.1 files are kept on the TV:
+  ```sh
+  adb shell 'cd /data/local/tmp/tvhelper && cp tvhelper.sh.0.1.1 tvhelper.sh && cp rules.conf.0.1.1 rules.conf && sh tvhelper.sh restart'
+  ```
+
 ## 2026-12-23 18:22–19:21: install TV Helper (now 0.1.1; stage 1, see [ADR 0001](adr/0001-tv-helper-app.md))
 
 - Why: the Guide key goes through Amazon's Live TV app, which the low-memory killer often stops mid-start, so presses are lost.

@@ -190,13 +190,42 @@ package `io.github.andyb2000.tvhelper`.
 - `start` now checks that the saved pid really is the helper (`/proc/<pid>/cmdline`), so a stale pid after a reboot
   can't make it think it's already running.
 
-### 10.4 IR: the receiver filters foreign codes
+### 10.4 IR: the receiver filters foreign codes (*corrected in §11.1*)
 - With key logging on, a universal remote set to another device (a media-centre profile) produced **no events at all**
   on the TV's IR input device, in the helper or in a raw `getevent` capture.
 - Amazon's NEC Fire TV code set (customer code `0x027D`, in the TV's standby tables) also produced nothing: UK TVs set
-  `ro.odm.ir.protocol=rc5`.
+  `ro.odm.ir.protocol=rc5`. *Wrong, see §11.1: that test's sender (an IR blaster on another device) never reached the TV.*
 - So only the TV's own RC5 codes (address 26 seen so far) can reach a `scan` rule. Whether it reports **unused** address-26
   commands is still open, to test with the URC 7985.
+
+
+## 11. Findings, 2026-12-24 (a universal remote and a Fire TV Cube on HDMI 1)
+
+### 11.1 IR, corrected: the TV accepts Amazon's NEC codes
+- A One For All URC 7985 with TCL code set 9801 sends Amazon's NEC Fire TV codes (`0x027D`). The TV maps them: D-pad, OK,
+  Back, Home, Menu, Guide, digits, Ch+, Vol+ and Power all arrived as keys. So the §10.4 "nothing" for `0x027D` was the
+  sender, not the TV.
+- The URC's Guide arrives as key 362, the same as the Fire TV remote's, so the Guide rule works from either remote.
+- Code set 9801 has no Input, colour, Info or Subtitles codes: those keys beep but send nothing the TV receives.
+- Still filtered: Microsoft MCE (RC6), JVC and every other code set tried. One NEC code from another TCL code set,
+  `0x807F46`, did arrive, unmapped.
+- With no Input key, the remote can't switch the TV to HDMI 1 by IR.
+
+### 11.2 Switching to HDMI 1 over CEC, through the helper
+- A Home press on the Fire TV Cube (here from the URC through a USB IR receiver) makes the Cube send `<Text View On>`
+  (`0x0D`) and `<Active Source>`. The TV takes the active source back within a second (as on 2026-12-22).
+- Amazon's CEC service logs every message the TV receives: `OZ-DCSCEC:HdmiCecAgent: Received message: Source: 0x04;
+  Destination: 0x00; Opcode: 0x0D; …`. The shell can read it, and `logcat -e <regex>` keeps everything else out.
+- New helper rule `cec <source> <opcode> <action>`; the example has `cec 4 0d hdmi 1`. It is skipped when the TV isn't
+  awake or is already on HDMI, and fires at most once every 5 s.
+- Owner's test: Home on the Cube, from Freely to the Cube's picture in about **9 s** (CEC, the `input` command, HDMI sync).
+  The TV's own Input key takes about 10 s. Guide brings Freely's guide back.
+- Result: one universal-remote activity, with main keys to the TV, volume to the soundbar, and Home/Apps moved to the
+  Cube's Home. Guide goes to Freely, Home goes to the Cube.
+
+### 11.3 Freely kept open
+- `close_after com.vewd.core.opapp 60` is off in the example rules. With the streaming apps moved to the Cube, the TV
+  can keep Freely warm, and going back to it is quicker than a cold start.
 
 ---
 
