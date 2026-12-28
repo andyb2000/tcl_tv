@@ -113,7 +113,8 @@ over adb from another machine.
 - **The helper runs as the adb shell user**: it could install and remove apps, read logs, press keys and change settings.
   It only runs the fixed actions in §5, but you are trusting its code, so read it first (it's one short script).
 - **Whatever starts it at boot holds an approved adb key** (Home Assistant, a computer). Anything that can control that
-  machine can control the TV. The app itself has no adb key and no network permission.
+  machine can control the TV. The app itself has no adb key. Since 0.3.1 it has
+  network permission, used only to fetch pictures from the NVR address you give it (§12).
 - To stop it: `install.sh stop` or `install.sh uninstall`. It also stops at the next reboot if nothing starts it again.
   To revoke adb keys: Developer Options → *Revoke USB debugging authorisations*.
 - It relies on undocumented Amazon internals (`OPEN_OPAPP`, `opapp_rcu_key`). A Fire OS update can break it; it should
@@ -227,6 +228,17 @@ package `io.github.andyb2000.tvhelper`.
 ### 11.3 Freely kept open
 - `close_after com.vewd.core.opapp 60` is off in the example rules. With the streaming apps moved to the Cube, the TV
   can keep Freely warm, and going back to it is quicker than a cold start.
+
+## 12. CCTV pop-up (0.3.1, 2026-12-28)
+
+- Replaces Notifications for Fire TV (~65 MB resident, always listening on port 7676), which was only used for CCTV pictures.
+- An adb command starts `CctvService` (guarded by `android.permission.DUMP`, which adb has and ordinary apps don't). It fetches
+  snapshots with Digest login, shows them in an overlay window, then kills its own process. No listener, nothing resident.
+- 12 MB PSS while showing. With hardware drawing it was 49 MB, so `hardwareAccelerated` is off for the app.
+- Android's external app folder can't be written by adb on Fire OS 8, so the login is sent once as an extra and saved privately.
+- Not chosen: live RTSP video (a second decoder next to Freely's; untested) and system picture-in-picture (needs a full-screen
+  activity first, which would interrupt Freely).
+- A `keep_alive` watcher for the old app was added and removed the same day (git: 15aa8a7, 5c5fcc0).
 
 ---
 

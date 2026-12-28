@@ -2,6 +2,33 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
+## 2026-12-28 20:22: TV Helper 0.3.1 with the CCTV pop-up; Notifications for Fire TV disabled; keep_alive removed
+
+- Why: TV Helper's own CCTV pop-up works with the real NVR and Home Assistant, so the old app and its watcher aren't needed.
+- **TV Helper 0.3.1** (now the main app): `install.sh install`. The `keep_alive` rules and code are gone, so nothing polls any more.
+- **Disabled again:** `adb shell pm disable-user --user 0 de.cyberdream.firenotifications.amazon` + `am force-stop`.
+  Checked: process gone, port 7676 closed. It used about 65 MB PSS; free memory straight afterwards didn't show a
+  clear gain (it varies by more than that from minute to minute).
+- Checked: two motion alerts from Home Assistant each showed pictures (first one in under 0.3 s), and the app exited after ~8 s.
+- Helper footprint: 3.5 MB PSS, ~0.5% of one core.
+- Revert the disable: `adb shell pm enable de.cyberdream.firenotifications.amazon`. The `keep_alive` version is in git (5c5fcc0).
+
+## 2026-12-28 20:08–20:11: trial build of TV Helper with a CCTV pop-up (0.3.0-trial)
+
+- Why: replace Notifications for Fire TV (~65 MB resident), used only for CCTV pictures.
+- Applied: `adb install -r tv-helper.apk` (trial build, not in the repo yet) and
+  `adb shell appops set io.github.andyb2000.tvhelper SYSTEM_ALERT_WINDOW allow`.
+- The app starts on an adb command, fetches snapshots from the NVR (Digest login), shows them in a corner,
+  then ends its own process. Login settings are in the app's private storage.
+- Measured with a test picture server: APK 21 KB; first picture 0.2 s after the service starts fetching; 12 MB PSS while showing (49 MB
+  with hardware drawing on, so it's off); nothing resident afterwards. Freely stayed in front.
+- Later the same day, 0.3.1-trial: `--es pos br|bl|tr|tl` picks the corner (default bottom right). The real NVR works.
+- Not tested: HDMI inputs, Home Assistant.
+- Revert (a downgrade needs an uninstall first; this also removes the saved login):
+  ```sh
+  adb uninstall io.github.andyb2000.tvhelper && adb install tv-helper-0.1.1.apk
+  ```
+
 ## 2026-12-28 19:54: TV Helper keep_alive: every 4 minutes, at most 3 starts an hour
 
 - Why: if the TV was so short of memory that it kept killing the app, the helper could have reloaded it (~65 MB) about

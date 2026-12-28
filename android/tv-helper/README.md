@@ -3,7 +3,7 @@
 A small sideloaded Android app plus a shell helper for the TCL Fire TV (`AFTMA475B1`, Fire OS 8). It makes the Guide key
 open Freely's guide directly (not through Amazon's Live TV app, which the memory killer often kills first), switches to
 an HDMI device such as a Fire TV Cube when that device asks for the TV over HDMI-CEC (the TV refuses by itself), logs
-remote and IR codes, and lets spare remote codes trigger actions.
+remote and IR codes, lets spare remote codes trigger actions, and pops up CCTV pictures from a Hikvision NVR on request.
 
 Design and reasoning: [docs/adr/0001-tv-helper-app.md](../../docs/adr/0001-tv-helper-app.md).
 
@@ -29,7 +29,7 @@ until the TV reboots; to have it start again by itself, let an always-on machine
 |---|---|
 | `build.sh` | Builds `build/tv-helper.apk` with the plain Android SDK tools (no Gradle) |
 | `install.sh` | Installs and controls the app and helper over adb |
-| `app/` | The app: `OpenFreelyActivity` (invisible; sends Freely its guide/live/home request) and a test screen |
+| `app/` | The app: `OpenFreelyActivity` (invisible; sends Freely its guide/live/home request) a test screen, and `CctvService` (CCTV pop-up) |
 | `helper/tvhelper.sh` | The helper (runs on the TV as the adb `shell` user) |
 | `helper/keys.awk` | Matches key presses and IR scancodes against the rules |
 | `helper/rules.conf.example` | Example rules |
@@ -40,7 +40,7 @@ Needs the Android SDK (build-tools and a platform ≥ 30), JDK 17+ and `zip`.
 
 ```sh
 cd android/tv-helper
-JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./build.sh     # → build/tv-helper.apk (~17 KB)
+JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./build.sh     # → build/tv-helper.apk (~21 KB)
 ```
 
 It signs with `~/.android/debug.keystore` (created if missing). Set `KEYSTORE` to use your own.
@@ -111,13 +111,11 @@ key  <linux key code>    <action>     # e.g. key 362 freely guide   (Guide on th
 scan <IR scancode, hex>  <action>     # e.g. scan 1a0c log          (RC5 address 26, command 12: TV power)
 cec  <source> <opcode>   <action>     # e.g. cec 4 0d hdmi 1         (HDMI-CEC message from another device, hex)
 close_after <package> <seconds>       # e.g. close_after com.vewd.core.opapp 60
-keep_alive <package> <service|-> <action>   # keep an app's background service running (below)
-keep_every <seconds>                  # how often keep_alive checks, 10-999 (default 240 = 4 minutes)
 log_keys 1|0
 ```
 
 Actions: `freely guide`, `freely live`, `freely home`, `hdmi 1`–`hdmi 4`, `toggle 1`–`toggle 4` (on an HDMI input it goes to Freely live TV, anywhere else to HDMI n), `key KEYCODE_…`, `sleep`,
-`start <package/.Activity> [key=value …]` (extras passed to the app as text), `stop <package>` (force-stop), `log`. Chain them with ` + `; `after N <action>` runs one
+`start <package/.Activity>`, `stop <package>` (force-stop), `log`. Chain them with ` + `; `after N <action>` runs one
 N seconds (1–30) later, e.g. `key 362 freely guide + after 3 stop com.amazon.tv.livetv`.
 
 Find codes with `./install.sh log` (every press is logged) or [`scripts/input-probe.sh`](../../scripts/input-probe.sh).
@@ -126,13 +124,6 @@ Find codes with `./install.sh log` (every press is logged) or [`scripts/input-pr
 also runs, and its own request reaches Freely 4–7 s later and closes the guide again. Fire OS won't let adb switch off
 just the relay (`pm disable` of the component is refused), so the example Guide rule force-stops `com.amazon.tv.livetv`
 at the press and again 1 s and 3 s later. Tested: the guide opens first time and stays; Guide again closes it.
-
-**Keeping apps running:** `keep_alive` checks that an app's service is really running (a live process isn't enough) and runs
-the action to start it when it isn't. Use `-` as the service to check only the process. One line per app;
-`rules.conf.example` has a tested one for Notifications for Fire TV. `./install.sh status` shows each app's state and
-memory priority. Each app is started at most 3 times in any hour, so a TV that is short of memory isn't made worse. Limits: adb can't raise an app's memory priority, so Android can still kill it, and starting it may
-show its window for a second or two. It isn't checked while the TV sleeps, a disabled app is left alone, and an app you stop
-yourself comes back.
 
 **IR:** the TV's receiver passes on the TV's own RC5 codes (address 26) and Amazon's NEC Fire TV codes (customer code
 `0x027D`, which universal remotes send for this TV). Codes for most other devices never reach Android, so `scan` rules
@@ -144,6 +135,28 @@ straight back. The rule is ignored if the TV is asleep or already on an HDMI inp
 Tested: Home on the Cube (from a universal remote) to the Cube's picture in about 9 s, mostly HDMI sync time.
 Amazon's CEC service logs every message it receives, which is how the helper sees them.
 Only messages that match a `cec` rule reach the helper's shell loop, so the burst of messages at wake-up doesn't delay it.
+
+## CCTV pop-up
+
+Shows a few live snapshots from a Hikvision NVR (or camera) in a corner, over Freely or whatever else is on, without taking the
+remote. Nothing runs in between: an adb command starts it, and it ends its own process afterwards.
+
+```sh
+./install.sh cctv-login      # once: NVR address and login. Use a view-only NVR user made just for this
+./install.sh cctv 101 br     # test: camera 1, bottom right
+```
+
+To trigger it on motion, have Home Assistant (or anything with approved adb access) run:
+
+```sh
+dumpsys power | grep -q mWakefulness=Awake && am start-foreground-service -n io.github.andyb2000.tvhelper/.CctvService --es cam 101 --ei count 6 --ei every 1000 --es pos br
+```
+
+`cam` = NVR channel (101 = camera 1, main stream), `count` = pictures (1-30), `every` = milliseconds between them (500-5000),
+`pos` = `br`, `bl`, `tr` or `tl`. A new trigger while pictures are up extends them, to 60 s at most.
+The NVR must offer HTTP Digest login (the password itself is never sent). The login is kept in the app's private storage.
+The pictures cross your network unencrypted (plain HTTP). Only adb can start it: ordinary apps on the TV can't.
+If nothing appears: `adb shell logcat -d -s TVHelperCctv`.
 
 ## Uninstall
 

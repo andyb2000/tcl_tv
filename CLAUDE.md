@@ -70,8 +70,8 @@ adb shell
   for system apps outside user 0).
 - **Never disable or uninstall the owner's apps** (AirScreen and the other installed streaming apps) **or the
   Amazon Appstore** (`com.amazon.venezia`) without the owner's explicit say-so. On 2026-12-22 the owner chose to disable
-  Spotify and Notifications for Fire TV on the TV (see `docs/changes.md`); on 2026-12-28 they had Notifications for
-  Fire TV enabled again and kept running by TV Helper. Everything else stays. They're in use, and
+  Spotify and Notifications for Fire TV on the TV (see `docs/changes.md`); TV Helper's CCTV pop-up replaced the latter
+  on 2026-12-28. Everything else stays. They're in use, and
   app auto-updates must keep working. Look for wins in Amazon background, telemetry or BLE services instead.
 - Keep serials, Bluetooth MACs, account/device names and raw logs out of committed files. Raw adb captures go in
   `local/captures/<date>/` (git-ignored). Commit only summarised findings in `docs/`.
@@ -133,9 +133,9 @@ lightweight.** This is a hard requirement from the owner, not a nice-to-have:
 - **Measure before and after** any change that adds a process, loop or watcher: PSS (not RSS, which counts shared
   memory many times) and CPU time over at least 60 s, on the TV. Say so if it grew.
 
-Baseline, TV Helper on 2026-12-28 (TV awake, one `keep_alive` rule): APK 17 KB, scripts 17.5 KB, app process none; helper
-10 small processes, **about 4 MB PSS** in total, about **0.2 s CPU per minute** (~0.4% of one core) with a check every 4 minutes.
-CPU follows how busy the TV's log is, with a short burst (~1% of a core) seen just after a restart. Limits: **10 MB PSS** and
+Baseline, TV Helper on 2026-12-28 (TV awake): APK 21 KB, no app process when idle; the CCTV pop-up uses 12 MB PSS for the few
+seconds it shows. Helper: 8 small processes, **3.5 MB PSS** in total, about **0.3 s CPU per minute** (~0.5% of one core), no polling.
+ Limits: **10 MB PSS** and
 **1% of one core** while idle. Going over either needs the owner's agreement.
 
 ## Firmware handling
