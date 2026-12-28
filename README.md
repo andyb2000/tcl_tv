@@ -7,6 +7,9 @@ If you own a TCL (or a similar budget Fire OS TV from another brand) that feels 
 you should find something useful here. Please also [add your TV's specs](#submit-your-tvs-specs), so that we can
 build up a picture of what's inside these sets.
 
+**New: CCTV pictures on your TV.** Our small, free app can pop up your CCTV camera in a corner of the screen when there's motion,
+over whatever you're watching. See [CCTV pop-up](#cctv-pop-up).
+
 Project home: <https://github.com/andyb2000/tcl_tv> · Author: Andy Brown ([@andyb2000](https://github.com/andyb2000))
 and contributors · Version: tcl_tv v0.1.0 (see [VERSION](VERSION))
 
@@ -79,6 +82,30 @@ What we changed, and how to undo each change: [docs/changes.md](docs/changes.md)
 Because the TV is RAM-limited, the most effective fix is to run streaming apps on an external player (e.g. a Fire TV
 Cube on an HDMI input) and keep the TV itself for Freely and live TV.
 
+## CCTV pop-up
+
+When a camera sees motion, [TV Helper](android/tv-helper/#cctv-pop-up) shows a few live pictures from it in a corner of the
+screen, over Freely, an app or an HDMI input. The remote keeps working as normal, and the pop-up closes by itself.
+
+- **Made for TVs that are short of memory.** The app is about 25 KB. The pop-up uses 12-14 MB for the few seconds it's
+  showing, and nothing in between.
+- **Private.** Pictures go straight from your recorder to the TV over your own network. There's no cloud service or account.
+- **Adjustable.** Choose the corner, size, see-through level, number of pictures and how often they refresh.
+
+You need a Fire TV with ADB debugging turned on, and a Hikvision recorder (NVR) or camera that offers snapshots with Digest login.
+There are two ways to trigger it:
+
+| Trigger | What you need | Status |
+|---|---|---|
+| **Home Assistant** (or anything else that can send an adb command) | A motion sensor for the camera in Home Assistant | ✅ Tested on a TCL 55V6D-UK with a Hikvision NVR |
+| **The NVR itself, without Home Assistant** | An NVR that can send motion events by HTTP to an address with a path | ⚠️ Experimental: only tested in an Android emulator with made-up events. Off by default; uses about 6 MB while on |
+
+**Start here:** [install TV Helper](android/tv-helper/#install-and-run-stage-1), then follow the
+[Hikvision DS-7604NI-K1/4P set-up steps](nvrs/hikvision-ds-7604ni-k1-4p.md#set-it-up), which should be similar on other Hikvision models.
+
+**Got a different recorder?** The [NVR database](nvrs/) lists those that have been tried: just the one so far. Please open an issue
+using the **NVR report** template, whether or not yours worked. If you can test the NVR trigger, we'd especially like to hear from you.
+
 ## Repository guide
 
 | Path | What's there |
@@ -93,8 +120,9 @@ Cube on an HDMI input) and keep the TV itself for Freely and live TV.
 | [docs/ir-codes-2026-12-21.md](docs/ir-codes-2026-12-21.md) | IR receiver setup, and whether a universal remote can select HDMI inputs |
 | [docs/firmware.md](docs/firmware.md) | Why there's no downloadable firmware, and what adb can read instead |
 | [devices/](devices/) | Device database: one page per TV model |
+| [nvrs/](nvrs/) | NVR database: which CCTV recorders work with TV Helper's pop-up, and how to set them up |
 | [scripts/](scripts/) | Read-only collection scripts (specs, snapshots, remote test, LAN discovery, IR tables) |
-| [android/tv-helper/](android/tv-helper/) | TV Helper: sideloaded app + helper that opens Freely's guide directly, closes Freely after use, logs remote codes ([ADR](docs/adr/0001-tv-helper-app.md)) |
+| [android/tv-helper/](android/tv-helper/) | TV Helper: sideloaded app + helper that opens Freely's guide directly, closes Freely after use, switches HDMI input, shows CCTV pop-ups, logs remote codes ([ADR](docs/adr/0001-tv-helper-app.md)) |
 
 ## Getting connected (adb)
 
@@ -171,7 +199,7 @@ Contributions are accepted under the same licences as the rest of the project (b
 Copyright © 2026 Andy Brown and contributors.
 
 - **Code** (everything in [scripts/](scripts/) and [android/](android/)): [GNU GPL v3.0 or later](LICENSE).
-- **Documentation and data** (this README, [docs/](docs/), [devices/](devices/)):
+- **Documentation and data** (this README, [docs/](docs/), [devices/](devices/), [nvrs/](nvrs/)):
   [Creative Commons Attribution-ShareAlike 4.0](LICENSE-DOCS) (CC BY-SA 4.0).
 
 You're free to use, copy, change and share all of it, including in your own projects. If you share a modified

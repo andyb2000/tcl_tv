@@ -160,6 +160,8 @@ The NVR must offer HTTP Digest login (the password itself is never sent). The lo
 The pictures cross your network unencrypted (plain HTTP). Only adb can start it: ordinary apps on the TV can't.
 If nothing appears: `adb shell logcat -d -s TVHelperCctv`.
 
+Recorders it's been tried with, and how to set them up: [NVR database](../../nvrs/README.md).
+
 ### Optional: triggered by the NVR itself, without Home Assistant
 
 Off by default. **While it's off it costs nothing:** Android doesn't start the app at boot, and nothing listens. Turn it on only if you
@@ -172,6 +174,8 @@ have no other machine to send the command above. It keeps the app running (about
 ```
 
 In the NVR, look for "HTTP Listening" or "Alarm Server" and enter what the command printed. Give the TV a fixed IP address.
+Not every NVR can do this: it must let you enter a path (URL) as well as an address and port, and send motion events. The Hikvision
+DS-7604NI-K1/4P has no such page, only an API setting ([details](../../nvrs/hikvision-ds-7604ni-k1-4p.md#can-the-nvr-trigger-it-directly)).
 Motion, line crossing, intrusion, region entrance/exit and PIR events count; ended events and heartbeats are ignored, and repeats
 within 10 s show once. The NVR channel in the event picks the camera. Requests without the secret get a 404. The secret crosses your
 network unencrypted, so limit it to the NVR's address too.

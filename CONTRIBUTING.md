@@ -9,6 +9,7 @@ useful it gets for everyone.
 | What | How |
 |---|---|
 | **Add your TV's specs** | Run `scripts/collect-specs.sh`, then open a **TV specs** issue or a pull request adding `devices/<brand>-<model>.md`. See [devices/README.md](devices/README.md). |
+| **Add your NVR** | Open an **NVR report** issue or a pull request adding `nvrs/<brand>-<model>.md`. See [nvrs/README.md](nvrs/README.md). |
 | **Report what you changed and whether it helped** | Open an issue, or add to your TV's page in `devices/`. Include the undo command. |
 | **Correct something** | Open a pull request, or an issue saying what's wrong and how you know. |
 | **Improve or add a script** | Open a pull request. Follow the script rules below. |
@@ -46,7 +47,8 @@ between Fire OS updates.
 ## Documents
 
 - Write in plain English. Assume the reader is a TV owner, not a developer, and explain jargon on first use.
-- Name dated findings `docs/<topic>-YYYY-MM-DD.md`, and device pages `devices/<brand>-<model>.md` in lower case.
+- Name dated findings `docs/<topic>-YYYY-MM-DD.md`, and device pages `devices/<brand>-<model>.md`
+  or `nvrs/<brand>-<model>.md` in lower case.
 - Record every change made on a TV the way [docs/changes.md](docs/changes.md) does: what, why, exact commands,
   how to undo it.
 - End each document with the standard footer (see "Headers and footers" below).
