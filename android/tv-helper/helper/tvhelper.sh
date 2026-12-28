@@ -150,13 +150,26 @@ watch_foreground() {
 # Act on HDMI-CEC messages from other devices. Rule: cec <source logical address> <opcode> <action...>
 # e.g. "cec 4 0d hdmi 1": a Fire TV Cube (playback device 4) sends <Text View On> (0x0D) when it gets a Home press
 # and wants the TV; the TV itself refuses to switch (it reclaims active source), so the helper switches instead.
-# Amazon's CEC agent logs every received message; logcat's own regex keeps the shell from seeing anything else.
+# Amazon's CEC agent logs every received message. logcat's own regex passes on only the messages that have a rule: each
+# one the shell handles costs ~0.2 s, and the burst of 40+ when the TV and a device wake put this loop ~27 s behind.
 # Skipped when the TV isn't awake or is already on an HDMI input; at most once per 5 s.
+cec_regex() {
+    alt=""
+    while read -r k rsrc rop act; do
+        [ "$k" = cec ] || continue
+        case "$rsrc" in [0-9A-Fa-f]) ;; *) log "bad cec source: $rsrc"; continue ;; esac
+        case "$rop" in [0-9A-Fa-f]|[0-9A-Fa-f][0-9A-Fa-f]) ;; *) log "bad cec opcode: $rop"; continue ;; esac
+        alt="$alt${alt:+|}$(printf '0x0?(%x|%X); Destination: 0x0[0Ff]; Opcode: 0x(%02x|%02X);' "0x$rsrc" "0x$rsrc" "0x$rop" "0x$rop")"
+    done < "$RULES"
+    [ -n "$alt" ] && printf 'Received message: Source: (%s)' "$alt"
+}
 watch_cec() {
     grep -q '^cec ' "$RULES" 2>/dev/null || return 0
     log "cec rules: $(grep '^cec ' "$RULES" | tr '\n' ';')"
+    regex=$(cec_regex)
+    [ -n "$regex" ] || return 0
     lastfire=0
-    logcat -v raw -T 1 -e 'Received message: Source: 0x[0-9A-Fa-f]+; Destination: 0x0[0F]; Opcode: 0x' 2>/dev/null \
+    logcat -v raw -T 1 -e "$regex" 2>/dev/null \
     | while read -r line; do
         src=${line#*Source: 0x}; src=${src%%;*}
         op=${line#*Opcode: 0x}; op=${op%%;*}

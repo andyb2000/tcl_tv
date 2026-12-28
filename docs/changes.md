@@ -2,6 +2,23 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
+## 2026-12-28 10:10: TV Helper reacts to CEC requests without a backlog
+
+Only the helper script in `/data/local/tmp/tvhelper` changed. No rules, system settings or packages.
+
+- Why: just after the TV woke, the Cube asked for the TV at 10:04:54 but the helper only acted at 10:05:21. It ran
+  every CEC message through a slow shell loop (44 messages took 7.7 s on the settled TV), and the TV and Cube exchange
+  dozens of messages when they wake.
+- Change: the `logcat` filter is now built from the `cec` rules, so only messages that match a rule reach the loop.
+- Tested with simulated log messages while on HDMI 1: 44 irrelevant messages, then a `<Text View On>`, which was handled
+  within about a second. Not yet tested with a real wake from standby. The Cube's own wake-up time and the TV's input
+  switch (about 12 s that morning) are unaffected.
+- Applied with: `adb push android/tv-helper/helper/tvhelper.sh /data/local/tmp/tvhelper/`, then `install.sh restart`.
+- Revert: the previous script is kept on the TV:
+  ```sh
+  adb shell 'cd /data/local/tmp/tvhelper && cp tvhelper.sh.2026-12-24 tvhelper.sh && sh tvhelper.sh restart'
+  ```
+
 ## 2026-12-24 17:20–17:51: TV Helper switches to an HDMI device that asks for the TV; Freely stays open
 
 Only the helper's own files in `/data/local/tmp/tvhelper` changed. No system settings or packages.

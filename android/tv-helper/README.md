@@ -134,6 +134,7 @@ Fire TV Cube) sends `<Text View On>`, which it does when it gets a Home press. T
 straight back. The rule is ignored if the TV is asleep or already on an HDMI input, and fires at most once every 5 s.
 Tested: Home on the Cube (from a universal remote) to the Cube's picture in about 9 s, mostly HDMI sync time.
 Amazon's CEC service logs every message it receives, which is how the helper sees them.
+Only messages that match a `cec` rule reach the helper's shell loop, so the burst of messages at wake-up doesn't delay it.
 
 ## Uninstall
 
