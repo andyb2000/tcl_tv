@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
+## 2026-12-28 20:25: TV Helper 0.3.2: opacity setting for the CCTV pop-up
+
+- `--ei opacity 20-100` (100 = solid, default 80), blended by the system. Applied with `adb install -r tv-helper.apk`.
+- Measured at 100 and 80: app memory (~13 MB PSS) and SurfaceFlinger CPU about the same. APK size unchanged (21 KB).
+- Revert: add `--ei opacity 100` to the command for a solid picture.
+
 ## 2026-12-28 20:22: TV Helper 0.3.1 with the CCTV pop-up; Notifications for Fire TV disabled; keep_alive removed
 
 - Why: TV Helper's own CCTV pop-up works with the real NVR and Home Assistant, so the old app and its watcher aren't needed.

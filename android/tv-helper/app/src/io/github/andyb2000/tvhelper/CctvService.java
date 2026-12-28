@@ -30,6 +30,7 @@ import java.io.FileReader;
  * Shows CCTV pictures in a corner, over whatever is on screen, then removes itself from memory:
  *   am start-foreground-service -n io.github.andyb2000.tvhelper/.CctvService --es cam 101 --ei count 6 --ei every 1000 --es pos br
  * pos: br, bl, tr or tl (bottom/top, right/left); bottom right if left out.
+ * --ei opacity 80: 100 = solid, lower = more see-through (20-100, default 80).
  * NVR address and login: lines nvr=http://…, user=, pass=, sent once as base64 in --es conf and kept in the app's private
  * storage (cctv.conf), which other apps and adb can't read.
  */
@@ -41,6 +42,7 @@ public class CctvService extends Service {
     private volatile String cam;
     private volatile int every;
     private int gravity;
+    private float alpha;
     private boolean running;
 
     @Override public IBinder onBind(Intent i) { return null; }
@@ -66,6 +68,7 @@ public class CctvService extends Service {
         String pos = i == null ? null : i.getStringExtra("pos");
         if (pos == null) pos = "br";
         gravity = (pos.startsWith("t") ? Gravity.TOP : Gravity.BOTTOM) | (pos.endsWith("l") ? Gravity.START : Gravity.END);
+        alpha = Math.max(20, Math.min(100, i == null ? 80 : i.getIntExtra("opacity", 80))) / 100f;
         shows = Math.max(1, Math.min(30, i == null ? 4 : i.getIntExtra("count", 4)));
         every = Math.max(500, Math.min(5000, i == null ? 1000 : i.getIntExtra("every", 1000)));
         if (!running) {
@@ -138,6 +141,7 @@ public class CctvService extends Service {
                         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
                         PixelFormat.OPAQUE);
                 lp.gravity = gravity;
+                lp.alpha = alpha;   // blended by the system, no extra drawing here
                 lp.x = lp.y = 48;
                 getSystemService(WindowManager.class).addView(view, lp);
             }

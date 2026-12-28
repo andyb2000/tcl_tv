@@ -149,11 +149,11 @@ remote. Nothing runs in between: an adb command starts it, and it ends its own p
 To trigger it on motion, have Home Assistant (or anything with approved adb access) run:
 
 ```sh
-dumpsys power | grep -q mWakefulness=Awake && am start-foreground-service -n io.github.andyb2000.tvhelper/.CctvService --es cam 101 --ei count 6 --ei every 1000 --es pos br
+dumpsys power | grep -q mWakefulness=Awake && am start-foreground-service -n io.github.andyb2000.tvhelper/.CctvService --es cam 101 --ei count 6 --ei every 1000 --es pos br --ei opacity 80
 ```
 
 `cam` = NVR channel (101 = camera 1, main stream), `count` = pictures (1-30), `every` = milliseconds between them (500-5000),
-`pos` = `br`, `bl`, `tr` or `tl`. A new trigger while pictures are up extends them, to 60 s at most.
+`pos` = `br`, `bl`, `tr` or `tl`, `opacity` = 20-100 (100 = solid, lower = more see-through, default 80). A new trigger while pictures are up extends them, to 60 s at most.
 The NVR must offer HTTP Digest login (the password itself is never sent). The login is kept in the app's private storage.
 The pictures cross your network unencrypted (plain HTTP). Only adb can start it: ordinary apps on the TV can't.
 If nothing appears: `adb shell logcat -d -s TVHelperCctv`.

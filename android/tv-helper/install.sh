@@ -11,7 +11,7 @@
 #        install.sh log [lines]        show the end of the helper log
 #        install.sh action <words>     run one helper action now, e.g. "action freely guide"
 #        install.sh cctv-login         save the NVR address and a view-only login on the TV (asks for them)
-#        install.sh cctv [cam] [corner]   show CCTV pictures now, e.g. "cctv 101 br" (corner: br bl tr tl)
+#        install.sh cctv [cam] [corner] [opacity]   show CCTV pictures now, e.g. "cctv 101 br 80" (corner: br bl tr tl)
 #        install.sh uninstall          stop the helper, remove its files and the app
 # Set ADB_SERIAL (e.g. 192.168.1.50:5555) when more than one device is connected.
 set -euo pipefail
@@ -54,9 +54,9 @@ case "$cmd" in
     echo "Sent. Test it with: $0 cctv"
     ;;
   cctv)
-    cam=${1:-101}; pos=${2:-br}
-    [[ $cam =~ ^[0-9]{1,5}$ && $pos =~ ^[tb][lr]$ ]] || { echo "usage: $0 cctv [camera number] [br|bl|tr|tl]" >&2; exit 2; }
-    adb_ shell am start-foreground-service -n "$pkg/.CctvService" --es cam "$cam" --ei count 6 --ei every 1000 --es pos "$pos" >/dev/null
+    cam=${1:-101}; pos=${2:-br}; op=${3:-80}
+    [[ $cam =~ ^[0-9]{1,5}$ && $pos =~ ^[tb][lr]$ && $op =~ ^[0-9]{2,3}$ ]] || { echo "usage: $0 cctv [camera number] [br|bl|tr|tl] [opacity 20-100]" >&2; exit 2; }
+    adb_ shell am start-foreground-service -n "$pkg/.CctvService" --es cam "$cam" --ei count 6 --ei every 1000 --es pos "$pos" --ei opacity "$op" >/dev/null
     sleep 4
     adb_ shell logcat -d -v time -s TVHelperCctv | tail -1
     ;;
