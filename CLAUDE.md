@@ -119,6 +119,24 @@ adb shell
   and `adb logcat -b events | grep input`.
 - `adb shell dumpsys input` shows the input dispatcher state, ANRs and dropped events.
 
+## Anything we install on the TV must be bare bones
+
+The TV has 1.8 GB RAM and is always short of it. **Any app or script we build and install on it (e.g. TV Helper) must be very
+lightweight.** This is a hard requirement from the owner, not a nice-to-have:
+
+- **Small:** no libraries or frameworks, no Gradle dependencies. Plain Android APIs and shell/awk.
+- **Low memory:** the APK must not stay resident (no background service, no process when its screen is closed). Remove
+  a feature rather than carry one nobody uses.
+- **No busy loops or needless polling:** wait on events (`getevent`, `logcat`) wherever possible. If polling is the only
+  way, sleep at least 60 s between checks by default, keep each check cheap, and back off when something keeps failing.
+- **Filter before the shell:** starting processes per log line or event is slow on this TV. Use `grep`/`awk` in the pipe first.
+- **Measure before and after** any change that adds a process, loop or watcher: PSS (not RSS, which counts shared
+  memory many times) and CPU time over at least 60 s, on the TV. Say so if it grew.
+
+Baseline, TV Helper on 2026-12-28 (TV awake, one `keep_alive` rule): APK 17 KB, scripts 17.5 KB, app process none; helper
+10 small processes, **3.8 MB PSS** in total, about **0.33 s CPU per minute** (~0.6% of one core). Limits: **10 MB PSS** and
+**1% of one core** while idle. Going over either needs the owner's agreement.
+
 ## Firmware handling
 
 See [docs/firmware.md](docs/firmware.md). In short: Amazon doesn't publish Fire OS images, so
