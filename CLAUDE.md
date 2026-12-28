@@ -70,7 +70,8 @@ adb shell
   for system apps outside user 0).
 - **Never disable or uninstall the owner's apps** (AirScreen and the other installed streaming apps) **or the
   Amazon Appstore** (`com.amazon.venezia`) without the owner's explicit say-so. On 2026-12-22 the owner chose to disable
-  Spotify and Notifications for Fire TV on the TV (see `docs/changes.md`); everything else stays. They're in use, and
+  Spotify and Notifications for Fire TV on the TV (see `docs/changes.md`); on 2026-12-28 they had Notifications for
+  Fire TV enabled again and kept running by TV Helper. Everything else stays. They're in use, and
   app auto-updates must keep working. Look for wins in Amazon background, telemetry or BLE services instead.
 - Keep serials, Bluetooth MACs, account/device names and raw logs out of committed files. Raw adb captures go in
   `local/captures/<date>/` (git-ignored). Commit only summarised findings in `docs/`.

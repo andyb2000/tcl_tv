@@ -4,10 +4,12 @@
 #   scan <IR scancode, hex>  <action>     raw IR codes from the TV's receiver, e.g. 1a0c = RC5 address 26, command 12
 #   cec  <source> <opcode>   <action>     an HDMI-CEC message from another device (hex logical address and opcode)
 #   close_after <package> <seconds>       force-stop an app this long after it leaves the screen
+#   keep_alive <package> <service> <action>   start an app's background service again when it's gone (example below)
+#   keep_every <seconds>                  how often to check keep_alive apps, 10-999 (default 60)
 #   log_keys 1|0                          log every key press and scancode to tvhelper.log
 #
 # Actions: freely guide | freely live | freely home | hdmi 1-4 | toggle 1-4 (on HDMI → Freely, else → HDMI n)
-#          | key KEYCODE_... | sleep | start <pkg/.Activity>
+#          | key KEYCODE_... | sleep | start <pkg/.Activity> [key=value]
 #          | stop <pkg> (force-stop) | log
 # Chain actions with " + "; "after N <action>" runs that one N seconds (1-30) later.
 #
@@ -29,5 +31,9 @@ cec 4 0d hdmi 1
 # Close Freely a minute after leaving it (frees ~107 MB). Off: with the other apps on an external box, the TV has the
 # memory to keep Freely warm, and coming back to a warm Freely takes ~2-3 s instead of a cold start.
 # close_after com.vewd.core.opapp 60
+
+# Notifications for Fire TV: keep its notification service running. "Close=yes" is the app's own option to start the
+# service and close its window straight away (it takes the screen for 1-2 seconds). Remove the # to use it.
+# keep_alive de.cyberdream.firenotifications.amazon de.cyberdream.smarttv.server.service.BackgroundService start de.cyberdream.firenotifications.amazon/de.cyberdream.smarttv.leanback.MainActivityLeanBack Close=yes
 
 log_keys 1

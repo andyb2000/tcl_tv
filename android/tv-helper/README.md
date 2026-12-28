@@ -111,11 +111,13 @@ key  <linux key code>    <action>     # e.g. key 362 freely guide   (Guide on th
 scan <IR scancode, hex>  <action>     # e.g. scan 1a0c log          (RC5 address 26, command 12: TV power)
 cec  <source> <opcode>   <action>     # e.g. cec 4 0d hdmi 1         (HDMI-CEC message from another device, hex)
 close_after <package> <seconds>       # e.g. close_after com.vewd.core.opapp 60
+keep_alive <package> <service|-> <action>   # keep an app's background service running (below)
+keep_every <seconds>                  # how often keep_alive checks, 10-999 (default 60)
 log_keys 1|0
 ```
 
 Actions: `freely guide`, `freely live`, `freely home`, `hdmi 1`–`hdmi 4`, `toggle 1`–`toggle 4` (on an HDMI input it goes to Freely live TV, anywhere else to HDMI n), `key KEYCODE_…`, `sleep`,
-`start <package/.Activity>`, `stop <package>` (force-stop), `log`. Chain them with ` + `; `after N <action>` runs one
+`start <package/.Activity> [key=value …]` (extras passed to the app as text), `stop <package>` (force-stop), `log`. Chain them with ` + `; `after N <action>` runs one
 N seconds (1–30) later, e.g. `key 362 freely guide + after 3 stop com.amazon.tv.livetv`.
 
 Find codes with `./install.sh log` (every press is logged) or [`scripts/input-probe.sh`](../../scripts/input-probe.sh).
@@ -124,6 +126,13 @@ Find codes with `./install.sh log` (every press is logged) or [`scripts/input-pr
 also runs, and its own request reaches Freely 4–7 s later and closes the guide again. Fire OS won't let adb switch off
 just the relay (`pm disable` of the component is refused), so the example Guide rule force-stops `com.amazon.tv.livetv`
 at the press and again 1 s and 3 s later. Tested: the guide opens first time and stays; Guide again closes it.
+
+**Keeping apps running:** `keep_alive` checks that an app's service is really running (a live process isn't enough) and runs
+the action to start it when it isn't. Use `-` as the service to check only the process. One line per app;
+`rules.conf.example` has a tested one for Notifications for Fire TV. `./install.sh status` shows each app's state and
+memory priority. Limits: adb can't raise an app's memory priority, so Android can still kill it, and starting it may
+show its window for a second or two. It isn't checked while the TV sleeps, a disabled app is left alone, and an app you stop
+yourself comes back.
 
 **IR:** the TV's receiver passes on the TV's own RC5 codes (address 26) and Amazon's NEC Fire TV codes (customer code
 `0x027D`, which universal remotes send for this TV). Codes for most other devices never reach Android, so `scan` rules

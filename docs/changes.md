@@ -2,6 +2,23 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
+## 2026-12-28 19:35–19:38: Notifications for Fire TV enabled again and kept running by TV Helper
+
+- Why: the owner uses it (reverses part of 2026-12-22, when it was disabled).
+- **Enabled:** `adb shell pm enable de.cyberdream.firenotifications.amazon`.
+  Revert: `adb shell pm disable-user --user 0 de.cyberdream.firenotifications.amazon`
+- **New helper script and rules:** `keep_alive` rules (see the [README](../android/tv-helper/README.md)), with one for this
+  app. The helper checks its service every 60 s and starts it when it's gone.
+- Findings: a bare process start leaves the service stopped, at memory priority (`oom_score_adj`) 915–925, and it was gone
+  within about 35 s. Started through its own `Close=yes` option it runs two foreground services at priority 200 and
+  listens on port 7676. RSS is about 100 MB (much of it shared).
+- Tested with Freely on screen: after `am force-stop`, the helper had it listening again in about 63 s, and Freely came back to
+  the front. Not tested: a real low-memory kill, or a start while on an HDMI input.
+- Revert the helper:
+  ```sh
+  adb shell 'cd /data/local/tmp/tvhelper && cp tvhelper.sh.2026-12-28b tvhelper.sh && cp rules.conf.2026-12-28b rules.conf && sh tvhelper.sh restart'
+  ```
+
 ## 2026-12-28 15:22: TV Helper, second fix for slow CEC switching
 
 Only the helper script in `/data/local/tmp/tvhelper` changed.
