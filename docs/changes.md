@@ -2,6 +2,22 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
+## 2026-12-28 15:22: TV Helper, second fix for slow CEC switching
+
+Only the helper script in `/data/local/tmp/tvhelper` changed.
+
+- Why: the 10:10 fix below removed one cause, but at the next wake the helper still acted 11 s after the Cube's request
+  (15:18:37.8 → 15:18:49). `logcat -e <regex>` is very slow on this TV (18,776 lines took 57 s), so it falls behind
+  when the log is busy.
+- Change: `logcat -b main … | grep --line-buffered -E` instead. 2,500 lines: 3.8 s before, 0.15 s after.
+- Tested with simulated messages while on HDMI 1: handled within about a second after 100 large log entries (about 2 s with
+  the old filter). Not yet tested with a real wake from standby.
+- Applied with: `adb push android/tv-helper/helper/tvhelper.sh /data/local/tmp/tvhelper/`, then `install.sh restart`.
+- Revert:
+  ```sh
+  adb shell 'cd /data/local/tmp/tvhelper && cp tvhelper.sh.2026-12-28a tvhelper.sh && sh tvhelper.sh restart'
+  ```
+
 ## 2026-12-28 10:10: TV Helper reacts to CEC requests without a backlog
 
 Only the helper script in `/data/local/tmp/tvhelper` changed. No rules, system settings or packages.

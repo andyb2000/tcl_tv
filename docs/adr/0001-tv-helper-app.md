@@ -215,7 +215,8 @@ package `io.github.andyb2000.tvhelper`.
 - A Home press on the Fire TV Cube (here from the URC through a USB IR receiver) makes the Cube send `<Text View On>`
   (`0x0D`) and `<Active Source>`. The TV takes the active source back within a second (as on 2026-12-22).
 - Amazon's CEC service logs every message the TV receives: `OZ-DCSCEC:HdmiCecAgent: Received message: Source: 0x04;
-  Destination: 0x00; Opcode: 0x0D; …`. The shell can read it, and `logcat -e <regex>` keeps everything else out.
+  Destination: 0x00; Opcode: 0x0D; …`. The shell can read it, and `grep` on the main log keeps everything else out
+  (not `logcat -e`, which is too slow on this TV: see changes.md, 2026-12-28).
 - New helper rule `cec <source> <opcode> <action>`; the example has `cec 4 0d hdmi 1`. It is skipped when the TV isn't
   awake or is already on HDMI, and fires at most once every 5 s.
 - Owner's test: Home on the Cube, from Freely to the Cube's picture in about **9 s** (CEC, the `input` command, HDMI sync).

@@ -150,8 +150,9 @@ watch_foreground() {
 # Act on HDMI-CEC messages from other devices. Rule: cec <source logical address> <opcode> <action...>
 # e.g. "cec 4 0d hdmi 1": a Fire TV Cube (playback device 4) sends <Text View On> (0x0D) when it gets a Home press
 # and wants the TV; the TV itself refuses to switch (it reclaims active source), so the helper switches instead.
-# Amazon's CEC agent logs every received message. logcat's own regex passes on only the messages that have a rule: each
+# Amazon's CEC agent logs every received message (main buffer). grep passes on only the messages that have a rule: each
 # one the shell handles costs ~0.2 s, and the burst of 40+ when the TV and a device wake put this loop ~27 s behind.
+# Don't use logcat's own -e regex: it costs 1.5-3 ms per log line on this TV, so it fell ~11 s behind a busy wake-up log.
 # Skipped when the TV isn't awake or is already on an HDMI input; at most once per 5 s.
 cec_regex() {
     alt=""
@@ -169,7 +170,7 @@ watch_cec() {
     regex=$(cec_regex)
     [ -n "$regex" ] || return 0
     lastfire=0
-    logcat -v raw -T 1 -e "$regex" 2>/dev/null \
+    logcat -b main -v raw -T 1 2>/dev/null | grep --line-buffered -E "$regex" \
     | while read -r line; do
         src=${line#*Source: 0x}; src=${src%%;*}
         op=${line#*Opcode: 0x}; op=${op%%;*}
