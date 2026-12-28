@@ -16,6 +16,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.util.Base64;
 import android.util.Log;
 import android.view.Gravity;
@@ -44,7 +45,7 @@ public class CctvService extends Service {
     private volatile int every, width, height;
     private int gravity;
     private float alpha;
-    private boolean running;
+    private static boolean running;   // main thread only; static so a trigger just after stopSelf() is seen too
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -61,7 +62,13 @@ public class CctvService extends Service {
             } catch (Exception e) {
                 Log.w("TVHelperCctv", "settings not saved: " + e.getMessage());
             }
-            if (!running) { stopForeground(true); stopSelf(); }
+            if (!running) finish();
+            return START_NOT_STICKY;
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            Log.w("TVHelperCctv", "not allowed to show pictures over other apps. Run: adb shell appops set "
+                    + getPackageName() + " SYSTEM_ALERT_WINDOW allow");
+            finish();
             return START_NOT_STICKY;
         }
         String c = i == null ? null : i.getStringExtra("cam");
@@ -113,10 +120,18 @@ public class CctvService extends Service {
         }
         ui.post(new Runnable() { @Override public void run() {
             if (view != null) getSystemService(WindowManager.class).removeViewImmediate(view);
-            stopForeground(true);
-            stopSelf();
-            Process.killProcess(Process.myPid());   // hand the memory back now, not when Android gets round to it
+            view = null;
+            running = false;
+            finish();
         } });
+    }
+
+    private void finish() {
+        stopForeground(true);
+        stopSelf();
+        ui.postDelayed(new Runnable() { @Override public void run() {
+            if (!running) Process.killProcess(Process.myPid());
+        } }, 200);   // hand the memory back now, not when Android gets round to it
     }
 
     private static Bitmap decode(byte[] jpg, Bitmap reuse, int width) throws Exception {

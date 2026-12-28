@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
+## 2026-12-28 21:11: TV Helper 0.4.0 (optional NVR listener, left off)
+
+- Adds an optional listener for people without Home Assistant (ADR 0001 §12.1). **Off on this TV**; pictures are still triggered over adb.
+- Applied with `adb install -r tv-helper.apk`. The NVR login was kept.
+- Checked on the TV with it off: no app process, no service, port 8970 closed, boot receiver not active. The usual command
+  still shows pictures (first one in 0.2-0.5 s, 13.7 MB PSS while showing) and the process ends afterwards. The TV wasn't restarted.
+- Revert: build and install e0c07f9 (needs an uninstall first, which removes the NVR login).
+
 ## 2026-12-28 20:29: TV Helper 0.3.3: CCTV pop-up fits the picture
 
 - Why: the camera's snapshot is 704×576 but the window was fixed at 640×360, which left black bars at the sides.

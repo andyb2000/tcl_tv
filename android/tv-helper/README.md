@@ -29,7 +29,7 @@ until the TV reboots; to have it start again by itself, let an always-on machine
 |---|---|
 | `build.sh` | Builds `build/tv-helper.apk` with the plain Android SDK tools (no Gradle) |
 | `install.sh` | Installs and controls the app and helper over adb |
-| `app/` | The app: `OpenFreelyActivity` (invisible; sends Freely its guide/live/home request) a test screen, and `CctvService` (CCTV pop-up) |
+| `app/` | The app: `OpenFreelyActivity` (invisible; sends Freely its guide/live/home request) a test screen, and `CctvService` (CCTV pop-up) and `ListenService` (optional NVR listener, off by default) |
 | `helper/tvhelper.sh` | The helper (runs on the TV as the adb `shell` user) |
 | `helper/keys.awk` | Matches key presses and IR scancodes against the rules |
 | `helper/rules.conf.example` | Example rules |
@@ -40,7 +40,7 @@ Needs the Android SDK (build-tools and a platform ≥ 30), JDK 17+ and `zip`.
 
 ```sh
 cd android/tv-helper
-JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./build.sh     # → build/tv-helper.apk (~21 KB)
+JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./build.sh     # → build/tv-helper.apk (~25 KB)
 ```
 
 It signs with `~/.android/debug.keystore` (created if missing). Set `KEYSTORE` to use your own.
@@ -159,6 +159,25 @@ dumpsys power | grep -q mWakefulness=Awake && am start-foreground-service -n io.
 The NVR must offer HTTP Digest login (the password itself is never sent). The login is kept in the app's private storage.
 The pictures cross your network unencrypted (plain HTTP). Only adb can start it: ordinary apps on the TV can't.
 If nothing appears: `adb shell logcat -d -s TVHelperCctv`.
+
+### Optional: triggered by the NVR itself, without Home Assistant
+
+Off by default. **While it's off it costs nothing:** Android doesn't start the app at boot, and nothing listens. Turn it on only if you
+have no other machine to send the command above. It keeps the app running (about 6 MB PSS and no measurable CPU while waiting, in an Android 11 emulator).
+
+```sh
+./install.sh cctv-listen on       # asks for the NVR's address, prints the port and secret path to enter in the NVR
+./install.sh cctv-listen status
+./install.sh cctv-listen off
+```
+
+In the NVR, look for "HTTP Listening" or "Alarm Server" and enter what the command printed. Give the TV a fixed IP address.
+Motion, line crossing, intrusion, region entrance/exit and PIR events count; ended events and heartbeats are ignored, and repeats
+within 10 s show once. The NVR channel in the event picks the camera. Requests without the secret get a 404. The secret crosses your
+network unencrypted, so limit it to the NVR's address too.
+
+**Not tested yet with a real NVR's alerts, or on a real Fire TV** (only an emulator and made-up events). It replaces Home Assistant only
+for CCTV: the helper (Guide key, HDMI switching) still needs another machine to start it, because an app can't have adb's powers.
 
 ## Uninstall
 

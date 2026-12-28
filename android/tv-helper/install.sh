@@ -12,6 +12,7 @@
 #        install.sh action <words>     run one helper action now, e.g. "action freely guide"
 #        install.sh cctv-login         save the NVR address and a view-only login on the TV (asks for them)
 #        install.sh cctv [cam] [corner] [opacity]   show CCTV pictures now, e.g. "cctv 101 br 80" (corner: br bl tr tl)
+#        install.sh cctv-listen on|off|status   OPTIONAL, normally off: let the NVR trigger the pictures itself
 #        install.sh uninstall          stop the helper, remove its files and the app
 # Set ADB_SERIAL (e.g. 192.168.1.50:5555) when more than one device is connected.
 set -euo pipefail
@@ -60,10 +61,34 @@ case "$cmd" in
     sleep 4
     adb_ shell logcat -d -v time -s TVHelperCctv | tail -1
     ;;
+  cctv-listen)
+    case "${1:-status}" in
+      on)
+        read -rp "NVR's IP address (only it may trigger; blank = any device): " from
+        [[ -z $from || $from =~ ^[0-9]+(\.[0-9]+){3}$ ]] || { echo "not an IPv4 address: $from" >&2; exit 2; }
+        secret=$(head -c 200 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-24)
+        conf=$(printf 'port=8970\nsecret=%s\nfrom=%s\ngap=10\ncount=6\nevery=1000\nopacity=80\nwidth=640\npos=br\n' "$secret" "$from" | base64 | tr -d '\n')
+        adb_ shell am start-foreground-service -n "$pkg/.ListenService" --es conf "$conf" >/dev/null
+        sleep 3
+        adb_ shell logcat -d -v time -s TVHelperListen | tail -1
+        echo "On, also after restarts. Have the NVR send its motion alerts (HTTP) to the TV:"
+        echo "  address: the TV's IP   port: 8970   URL/path: /$secret"
+        ;;
+      off)
+        adb_ shell am start-foreground-service -n "$pkg/.ListenService" --es do off >/dev/null
+        echo "Off. Nothing of it runs any more, or at the next start."
+        ;;
+      status)
+        if adb_ shell dumpsys activity services "$pkg" | grep -q 'ServiceRecord.*ListenService'; then echo "CCTV listener: on"
+        else echo "CCTV listener: off"; fi
+        ;;
+      *) echo "usage: $0 cctv-listen on|off|status" >&2; exit 2 ;;
+    esac
+    ;;
   uninstall)
     helper stop || true
     adb_ shell rm -rf "$dir"
     adb_ uninstall "$pkg" || true
     ;;
-  *) sed -n '5,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '5,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

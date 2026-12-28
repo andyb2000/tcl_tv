@@ -240,6 +240,16 @@ package `io.github.andyb2000.tvhelper`.
   activity first, which would interrupt Freely).
 - A `keep_alive` watcher for the old app was added and removed the same day (git: 15aa8a7, 5c5fcc0).
 
+### 12.1 Optional listener for people without Home Assistant (0.4.0)
+- The NVR posts its events to `http://tv:8970/<secret>`; `TriggerServer` checks the secret and optionally the sender, picks out active
+  motion-type events and starts `CctvService`. It blocks in `accept()`: no polling.
+- An exception to "nothing resident" (G7), so it's off unless turned on. `BootReceiver` is `enabled="false"` in the manifest and
+  only enabled while the listener is on, so with it off Android never starts the app at boot.
+- `CctvService` now has its own process (`:cctv`), so ending it after a pop-up doesn't end the listener.
+- Tested on an Android 11 emulator: on, pop-up, back by itself after a restart, off, and no app start at all after a restart with it off.
+  (Restarting within seconds of turning it off can start the app once: it finds no settings and exits in under 0.1 s.)
+- Choosing the app over the helper: an app can start at boot, the helper can't (§10.2).
+
 ---
 
 <sub>tcl_tv v0.1.0 · https://github.com/andyb2000/tcl_tv · Author: Andy Brown (https://github.com/andyb2000) and contributors · Licence: CC BY-SA 4.0</sub>
