@@ -153,7 +153,9 @@ dumpsys power | grep -q mWakefulness=Awake && am start-foreground-service -n io.
 ```
 
 `cam` = NVR channel (101 = camera 1, main stream), `count` = pictures (1-30), `every` = milliseconds between them (500-5000),
-`pos` = `br`, `bl`, `tr` or `tl`, `opacity` = 20-100 (100 = solid, lower = more see-through, default 80). A new trigger while pictures are up extends them, to 60 s at most.
+`pos` = `br`, `bl`, `tr` or `tl`, `opacity` = 20-100 (100 = solid, lower = more see-through, default 80).
+`width` = pixels on a 1920-wide screen (160-1800, default 640); the height follows the picture's shape, so there's no border. Add
+`height` (90-1000) only to correct a camera that sends a squashed picture, e.g. `--ei width 640 --ei height 360` for 16:9. A new trigger while pictures are up extends them, to 60 s at most.
 The NVR must offer HTTP Digest login (the password itself is never sent). The login is kept in the app's private storage.
 The pictures cross your network unencrypted (plain HTTP). Only adb can start it: ordinary apps on the TV can't.
 If nothing appears: `adb shell logcat -d -s TVHelperCctv`.

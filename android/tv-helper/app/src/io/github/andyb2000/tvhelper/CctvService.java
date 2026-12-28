@@ -31,16 +31,17 @@ import java.io.FileReader;
  *   am start-foreground-service -n io.github.andyb2000.tvhelper/.CctvService --es cam 101 --ei count 6 --ei every 1000 --es pos br
  * pos: br, bl, tr or tl (bottom/top, right/left); bottom right if left out.
  * --ei opacity 80: 100 = solid, lower = more see-through (20-100, default 80).
+ * --ei width 640: width on screen in pixels (160-1800, default 640); the height follows the picture's own shape,
+ * unless --ei height is given too (90-1000), which stretches the picture to fit (for cameras that send it squashed).
  * NVR address and login: lines nvr=http://…, user=, pass=, sent once as base64 in --es conf and kept in the app's private
  * storage (cctv.conf), which other apps and adb can't read.
  */
 public class CctvService extends Service {
-    private static final int W = 640, H = 360;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private ImageView view;
     private volatile int shows;   // pictures still to show; a new trigger tops it up instead of stacking windows
     private volatile String cam;
-    private volatile int every;
+    private volatile int every, width, height;
     private int gravity;
     private float alpha;
     private boolean running;
@@ -69,6 +70,9 @@ public class CctvService extends Service {
         if (pos == null) pos = "br";
         gravity = (pos.startsWith("t") ? Gravity.TOP : Gravity.BOTTOM) | (pos.endsWith("l") ? Gravity.START : Gravity.END);
         alpha = Math.max(20, Math.min(100, i == null ? 80 : i.getIntExtra("opacity", 80))) / 100f;
+        width = Math.max(160, Math.min(1800, i == null ? 640 : i.getIntExtra("width", 640)));
+        height = i == null ? 0 : i.getIntExtra("height", 0);
+        if (height != 0) height = Math.max(90, Math.min(1000, height));
         shows = Math.max(1, Math.min(30, i == null ? 4 : i.getIntExtra("count", 4)));
         every = Math.max(500, Math.min(5000, i == null ? 1000 : i.getIntExtra("every", 1000)));
         if (!running) {
@@ -98,9 +102,9 @@ public class CctvService extends Service {
                 long t = SystemClock.elapsedRealtime();
                 shows--;
                 byte[] jpg = http.get(nvr + "/ISAPI/Streaming/channels/" + cam + "/picture");
-                pair[n] = decode(jpg, pair[n]);
+                pair[n] = decode(jpg, pair[n], width);
                 show(pair[n]);
-                if (first) { first = false; Log.i("TVHelperCctv", "first picture after " + (SystemClock.elapsedRealtime() - begun) + " ms"); }
+                if (first) { first = false; Log.i("TVHelperCctv", "first picture after " + (SystemClock.elapsedRealtime() - begun) + " ms, " + pair[n].getWidth() + "x" + pair[n].getHeight()); }
                 SystemClock.sleep(Math.max(0, every - (SystemClock.elapsedRealtime() - t)));
             }
             SystemClock.sleep(2000);
@@ -115,13 +119,13 @@ public class CctvService extends Service {
         } });
     }
 
-    private static Bitmap decode(byte[] jpg, Bitmap reuse) throws Exception {
+    private static Bitmap decode(byte[] jpg, Bitmap reuse, int width) throws Exception {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(jpg, 0, jpg.length, o);
         o.inJustDecodeBounds = false;
         o.inSampleSize = 1;
-        while (o.outWidth / (o.inSampleSize * 2) >= W) o.inSampleSize *= 2;
+        while (o.outWidth / (o.inSampleSize * 2) >= width) o.inSampleSize *= 2;
         o.inPreferredConfig = Bitmap.Config.RGB_565;
         o.inMutable = true;
         o.inBitmap = reuse;
@@ -134,9 +138,11 @@ public class CctvService extends Service {
 
     private void show(final Bitmap b) {
         ui.post(new Runnable() { @Override public void run() {
+            int h = height != 0 ? height : Math.min(1000, Math.round((float) width * b.getHeight() / b.getWidth()));
             if (view == null) {
                 view = new ImageView(CctvService.this);
-                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(W, H,
+                view.setScaleType(ImageView.ScaleType.FIT_XY);   // the window already has the picture's shape
+                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(width, h,
                         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
                         PixelFormat.OPAQUE);

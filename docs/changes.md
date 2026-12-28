@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
+## 2026-12-28 20:29: TV Helper 0.3.3: CCTV pop-up fits the picture
+
+- Why: the camera's snapshot is 704×576 but the window was fixed at 640×360, which left black bars at the sides.
+- Change: `--ei width` (default 640) sets the size and the height follows the picture (here 640×524). Optional `--ei height` forces a shape.
+- Checked on the TV: no black edge pixels in automatic mode; the fixed 640×360 window is placed correctly.
+- Applied with `adb install -r tv-helper.apk`. Revert: build and install 711a341 (needs an uninstall first, which removes the NVR login).
+
 ## 2026-12-28 20:25: TV Helper 0.3.2: opacity setting for the CCTV pop-up
 
 - `--ei opacity 20-100` (100 = solid, default 80), blended by the system. Applied with `adb install -r tv-helper.apk`.
