@@ -112,7 +112,7 @@ scan <IR scancode, hex>  <action>     # e.g. scan 1a0c log          (RC5 address
 cec  <source> <opcode>   <action>     # e.g. cec 4 0d hdmi 1         (HDMI-CEC message from another device, hex)
 close_after <package> <seconds>       # e.g. close_after com.vewd.core.opapp 60
 keep_alive <package> <service|-> <action>   # keep an app's background service running (below)
-keep_every <seconds>                  # how often keep_alive checks, 10-999 (default 60)
+keep_every <seconds>                  # how often keep_alive checks, 10-999 (default 240 = 4 minutes)
 log_keys 1|0
 ```
 
@@ -130,7 +130,7 @@ at the press and again 1 s and 3 s later. Tested: the guide opens first time and
 **Keeping apps running:** `keep_alive` checks that an app's service is really running (a live process isn't enough) and runs
 the action to start it when it isn't. Use `-` as the service to check only the process. One line per app;
 `rules.conf.example` has a tested one for Notifications for Fire TV. `./install.sh status` shows each app's state and
-memory priority. Limits: adb can't raise an app's memory priority, so Android can still kill it, and starting it may
+memory priority. Each app is started at most 3 times in any hour, so a TV that is short of memory isn't made worse. Limits: adb can't raise an app's memory priority, so Android can still kill it, and starting it may
 show its window for a second or two. It isn't checked while the TV sleeps, a disabled app is left alone, and an app you stop
 yourself comes back.
 

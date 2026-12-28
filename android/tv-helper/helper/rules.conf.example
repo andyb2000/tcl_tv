@@ -5,7 +5,7 @@
 #   cec  <source> <opcode>   <action>     an HDMI-CEC message from another device (hex logical address and opcode)
 #   close_after <package> <seconds>       force-stop an app this long after it leaves the screen
 #   keep_alive <package> <service> <action>   start an app's background service again when it's gone (example below)
-#   keep_every <seconds>                  how often to check keep_alive apps, 10-999 (default 60)
+#   keep_every <seconds>                  how often to check keep_alive apps, 10-999 (default 240)
 #   log_keys 1|0                          log every key press and scancode to tvhelper.log
 #
 # Actions: freely guide | freely live | freely home | hdmi 1-4 | toggle 1-4 (on HDMI → Freely, else → HDMI n)

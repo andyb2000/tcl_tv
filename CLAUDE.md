@@ -134,7 +134,8 @@ lightweight.** This is a hard requirement from the owner, not a nice-to-have:
   memory many times) and CPU time over at least 60 s, on the TV. Say so if it grew.
 
 Baseline, TV Helper on 2026-12-28 (TV awake, one `keep_alive` rule): APK 17 KB, scripts 17.5 KB, app process none; helper
-10 small processes, **3.8 MB PSS** in total, about **0.33 s CPU per minute** (~0.6% of one core). Limits: **10 MB PSS** and
+10 small processes, **about 4 MB PSS** in total, about **0.2 s CPU per minute** (~0.4% of one core) with a check every 4 minutes.
+CPU follows how busy the TV's log is, with a short burst (~1% of a core) seen just after a restart. Limits: **10 MB PSS** and
 **1% of one core** while idle. Going over either needs the owner's agreement.
 
 ## Firmware handling

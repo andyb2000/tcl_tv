@@ -2,6 +2,20 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
+## 2026-12-28 19:54: TV Helper keep_alive: every 4 minutes, at most 3 starts an hour
+
+- Why: if the TV was so short of memory that it kept killing the app, the helper could have reloaded it (~65 MB) about
+  once a minute, making the shortage worse.
+- Change: checks every 240 s (was 60 s; `keep_every` in `rules.conf`), and starts each app at most 3 times in any hour. This
+  replaces the 10-minute wait after 3 failed starts. Restarting the helper resets the count.
+- Tested in a temporary copy on the TV (since removed): the fourth start was held back, then allowed once the oldest was
+  over an hour old (by editing its saved time).
+- Footprint: about 4.4 MB PSS; ~0.3% of one core between checks.
+- Revert:
+  ```sh
+  adb shell 'cd /data/local/tmp/tvhelper && cp tvhelper.sh.2026-12-28c tvhelper.sh && cp rules.conf.2026-12-28c rules.conf && sh tvhelper.sh restart'
+  ```
+
 ## 2026-12-28 19:35–19:38: Notifications for Fire TV enabled again and kept running by TV Helper
 
 - Why: the owner uses it (reverses part of 2026-12-22, when it was disabled).

@@ -104,7 +104,7 @@ run_actions() {
 }
 
 load_config() {
-    CLOSE_LIST=""; LOG_KEYS=1; KEEP_EVERY=60
+    CLOSE_LIST=""; LOG_KEYS=1; KEEP_EVERY=240
     [ -f "$RULES" ] || { log "no rules file at $RULES"; return; }
     while read -r a b c rest; do
         case "$a" in
@@ -218,7 +218,9 @@ keep_up() {
 
 # Rule: keep_alive <package> <service class|-> <action...>. The shell user can't change an app's memory priority, so an
 # app can still be killed; this notices and runs the action to start it again. Android usually restarts a killed service
-# by itself within seconds, so a missing one is checked again after 15 s first. After 3 failed starts: every 10 minutes.
+# by itself within seconds, so a missing one is checked again after 15 s first.
+# At most 3 starts per app in any hour, working or not: reloading an app the TV has no memory for makes things worse.
+# State file per app: the times of its last 3 starts (oldest first), its last pid (0 = none), the last note logged.
 watch_keep() {
     grep -q '^keep_alive ' "$RULES" 2>/dev/null || return 0
     log "keep_alive: checking every $KEEP_EVERY s: $(grep '^keep_alive ' "$RULES" | while read -r _ p _; do printf '%s ' "$p"; done)"
@@ -226,24 +228,26 @@ watch_keep() {
         if awake; then
             grep '^keep_alive ' "$RULES" | while read -r _ pkg svc act; do
                 if ! valid_name "$pkg" || ! valid_name "$svc" || [ -z "$act" ]; then continue; fi
-                kf="$DIR/.keep_$pkg"; fails=0; next=0; old=""
-                [ -f "$kf" ] && read -r fails next old < "$kf"
+                kf="$DIR/.keep_$pkg"; t1=0; t2=0; t3=0; old=0; note=-
+                [ -f "$kf" ] && read -r t1 t2 t3 old note < "$kf"
                 if keep_up "$pkg" "$svc"; then
                     pid=$(pidof "$pkg"); pid=${pid%% *}
-                    if [ "$pid" != "$old" ]; then log "keep_alive: $pkg running (pid $pid${old:+, was $old})"; fi
-                    echo "0 0 $pid" > "$kf"; continue
+                    [ "$pid" = "$old" ] || log "keep_alive: $pkg running (pid $pid, was $old)"
+                    echo "$t1 $t2 $t3 $pid -" > "$kf"; continue
                 fi
                 now=$(date +%s)
-                [ "$now" -ge "$next" ] || continue
+                if [ $((now - t1)) -lt 3600 ]; then
+                    [ "$note" = limit ] || log "keep_alive: $pkg not running, but started 3 times in the last hour; waiting"
+                    echo "$t1 $t2 $t3 $old limit" > "$kf"; continue
+                fi
                 if pm list packages -d "$pkg" 2>/dev/null | grep -qx "package:$pkg"; then
-                    log "keep_alive: $pkg is disabled, leaving it alone"; echo "0 $((now + 3600)) $old" > "$kf"; continue
+                    [ "$note" = disabled ] || log "keep_alive: $pkg is disabled, leaving it alone"
+                    echo "$t1 $t2 $t3 $old disabled" > "$kf"; continue
                 fi
                 sleep 15
                 if keep_up "$pkg" "$svc" || ! awake; then continue; fi
-                fails=$((fails + 1)); next=0
-                [ "$fails" -ge 3 ] && next=$((now + 600))
-                log "keep_alive: $pkg not running, starting it (try $fails)"
-                echo "$fails $next $old" > "$kf"
+                log "keep_alive: $pkg not running, starting it"
+                echo "$t2 $t3 $(date +%s) $old -" > "$kf"
                 run_actions $act < /dev/null
             done
         fi
