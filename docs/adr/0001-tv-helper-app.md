@@ -264,8 +264,11 @@ package `io.github.andyb2000.tvhelper`.
 - The HDMI key takes 10-18 s: `input` starts a whole Java process (2-4 s), then Fire OS starts its Live TV app to count aerial channels
   for its input list before it switches.
 - `switch` brings Fire OS's own HDMI screen, left in the background from last time, to the front with `setFocusedTask`. The shell user has
-  the permission for it. Picture in 1.2-1.9 s in tests. The HDMI key is the fallback, and the first switch after a restart always needs it.
-- `service call` needs the call's number, which depends on the Fire OS build, so `fast_hdmi` names the build it's valid for.
+  the permission for it. Picture in 1.2-1.9 s when the Live TV app is in memory, 6-7 s when it isn't:
+  the HDMI screen appears at once, but asks Live TV for the same channel count before it shows the picture. The HDMI key is the fallback, and the first switch after a restart always needs it.
+- `service call` needs the call's number, which depends on the Fire OS build. 0.5.0 had it in the rules file. Since 0.6.0 the helper looks it
+  up by name with `FocusCall` (a class in the APK, run as the shell user with `app_process`; an ordinary app may not read it), saves it with
+  the build, and repeats that only when the build changes. 2-4 s once, nothing resident. No number, or no match: the HDMI key.
 - Not possible: starting that screen directly. It needs `TUNE_INPUT`, which only Amazon-signed apps get.
 
 ---

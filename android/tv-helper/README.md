@@ -140,12 +140,13 @@ more when the TV is busy. The message needs the app's "draw over other apps" per
 add a `scan` rule for that key, e.g. `scan 27d45 switch 1 + notice Switching to HDMI 1` (Menu in One For All's TCL code set 9801).
 The TV then reacts to the press itself, and the `cec` rule stays as the backup.
 
-**Fast HDMI switching (optional):** the HDMI key is slow because Fire OS starts its Live TV app, just to count aerial channels, before it
-switches. With `fast_hdmi <build> <number>` in the rules, `switch` instead brings the HDMI screen still open in the background back to
-the front (Android's `setFocusedTask`, which adb is allowed to use). Measured on the TV: picture in 1.2-1.5 s, against 17.7 s with the key.
-No message is shown then, as the picture is quicker. The first switch after a restart has no such screen to use, so it's still slow.
-The number can change with any Fire OS update, so the line only works on the build it names (`getprop ro.build.version.incremental`);
-on another build the HDMI key is used. Don't guess the number: a wrong one would make a different system call.
+**Fast HDMI switching (0.6.0):** the HDMI key is slow because Fire OS starts its Live TV app, just to count aerial channels, before it
+switches. With `fast_hdmi on` in the rules, `switch` instead brings the HDMI screen still open in the background back to the front
+(Android's `setFocusedTask`, which adb is allowed to use). Measured on the TV: the HDMI screen is in front in about 1 s and
+the picture follows after 1-2 s if the Live TV app happens to be in memory, or 6-7 s in all if it isn't, because that screen asks it for the
+same count. With the key it took 12-18 s. No message is shown then, as the screen itself changes at once. The first switch after a restart has no such screen to use, so it's still slow.
+The command needs the call's number, which a Fire OS update can change. The helper looks it up by name (`FocusCall` in the APK, run once for
+each Fire OS build, 2-3 s, nothing stays running) and never uses a number from another build. If anything is missing, it uses the HDMI key.
 
 Only messages that match a `cec` rule reach the helper's shell loop, so the burst of messages at wake-up doesn't delay it.
 

@@ -35,9 +35,8 @@ cec 4 0d switch 1 + notice Switching to HDMI 1
 # TCL code set 9801 (does nothing in Freely). Menu alone then also switches to HDMI 1, except when already on HDMI.
 # scan 27d45 switch 1 + notice Switching to HDMI 1
 
-# Fast HDMI switching (optional, used by "switch"): about 1.5 s instead of 10-18 s. fast_hdmi <Fire OS build> <number>
-# The number belongs to one exact Fire OS build and is ignored on any other (see README). 29 was checked on Fire OS 8.1.8.6:
-# fast_hdmi 0033085687940 29
+# Fast HDMI switching, used by "switch": 2-7 s instead of 10-18 s (see README). "off" always uses the HDMI key.
+fast_hdmi on
 
 # Close Freely a minute after leaving it (frees ~107 MB). Off: with the other apps on an external box, the TV has the
 # memory to keep Freely warm, and coming back to a warm Freely takes ~2-3 s instead of a cold start.

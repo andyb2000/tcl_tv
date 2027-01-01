@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
+## 2027-01-01 12:16: TV Helper 0.6.0: finds the fast HDMI call by itself
+
+- The helper looks up `setFocusedTask`'s number by name, once for each Fire OS build, and saves it in `.focus_call`. On this TV: 29, as before.
+  The rule is now `fast_hdmi on` (was `fast_hdmi 0033085687940 29`).
+- Applied with `install.sh install`, a `sed` on that rule line, and `install.sh restart`. APK 29 KB, no extra process left running.
+- Checked: 24 cases with stand-in commands on a laptop (new build, missing call, odd answers, fallbacks). On the TV: lookup about 5 s after
+  the helper started, and one switch from Freely: HDMI screen in front in 1 s, picture after 6.5 s.
+- **Correction to 12:10 below:** the fast way doesn't always avoid the Live TV app. Fire OS's HDMI screen asks it for the channel count too.
+  With Live TV in memory the picture takes 1.2-1.9 s; without it (usual after the Guide rule, which stops it) 6-7 s.
+- Revert: copy `tvhelper.sh.0.5.0` and `rules.conf.0.5.0` back over `tvhelper.sh` and `rules.conf`, then `install.sh restart`. The 0.6.0 app can stay.
+
 ## 2027-01-01 12:10: fast HDMI switching, and a restart
 
 - 11:54: restarted the TV with the owner's agreement (up 12 days, about three quarters of swap used, memory killer very busy).

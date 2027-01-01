@@ -40,18 +40,42 @@ switching() {
     [ "$age" -ge 0 ] && [ "$age" -lt "$SWITCH_HOLD" ]
 }
 # Not `dumpsys power`: that takes 1-2 s on this TV, this 0.1 s.
-# Fast way to HDMI n: bring Fire OS's own HDMI screen, still open in the background from last time, back to the front. Takes
-# about 1.5 s; the HDMI key takes 10-18 s, because Fire OS starts its Live TV app first. Fails (so the key is used) if
+# Fast way to HDMI n: bring Fire OS's own HDMI screen, still open in the background from last time, back to the front. The
+# picture takes 2-7 s; with the HDMI key 10-18 s, because Fire OS starts its Live TV app first. Fails (so the key is used) if
 # there is no such screen for that input yet, e.g. the first time after a restart.
-# The number is setFocusedTask's in this exact Fire OS build; another build could have another call there, hence the check.
+# It needs the number of Android's setFocusedTask call, which can change with a Fire OS update, so find_focus_call looks it up
+# by name and saves it with the build it belongs to. A number saved for another build is never used.
+FOCUS_CALL="$DIR/.focus_call"   # "<build> <number>"
+focus_call() {
+    fb=""; fc=""
+    [ -f "$FOCUS_CALL" ] && read -r fb fc < "$FOCUS_CALL"
+    case "$fc" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$fb" = "$(getprop ro.build.version.incremental)" ]
+}
+find_focus_call() {
+    [ "$FAST_HDMI" = on ] || return 0
+    focus_call && return 0
+    rm -f "$FOCUS_CALL"
+    for try in 1 2 3; do
+        [ "$try" = 1 ] || sleep 60   # the TV may still be starting up
+        apk=$(pm path "$APP" 2>/dev/null < /dev/null | head -n 1); apk=${apk#package:}
+        [ -n "$apk" ] || continue
+        n=$(CLASSPATH="$apk" app_process /system/bin "$APP.FocusCall" 2>/dev/null < /dev/null)
+        case "$n" in ''|*[!0-9]*) continue ;; esac
+        echo "$(getprop ro.build.version.incremental) $n" > "$FOCUS_CALL"
+        log "fast HDMI: ready (setFocusedTask is call $n on this Fire OS build)"
+        return 0
+    done
+    log "fast HDMI: setFocusedTask not found, using the HDMI key"
+}
 fast_hdmi() {
-    [ -n "$FAST_CODE" ] && [ "$(getprop ro.build.version.incremental)" = "$FAST_BUILD" ] || return 1
+    [ "$FAST_HDMI" = on ] && focus_call || return 1
     task=$(dumpsys activity activities 2>/dev/null | awk -v hw="HdmiInputService%2FHW$(($1 + 1))&" '
         /ActivityRecord.*PassthroughPlayerActivity t[0-9]+}/ { t = $0; sub(/.* t/, "", t); sub(/}.*/, "", t) }
         /[Ii]ntent.*tvinput:/ && t != "" && index($0 "&", hw) && !id { id = t }
         END { print id }')
     case "$task" in ''|*[!0-9]*) return 1 ;; esac
-    service call activity_task "$FAST_CODE" i32 "$task" >/dev/null 2>&1
+    service call activity_task "$fc" i32 "$task" >/dev/null 2>&1
     for _ in 1 2 3 4; do on_hdmi && return 0; sleep 0.2; done
     log "fast HDMI: task $task didn't come to the front"
     return 1
@@ -81,7 +105,7 @@ do_action() {
                            if ! awake; then log "switch: TV not awake, ignored"; return 9; fi
                        fi
                        date +%s > "$DIR/.switch_last"
-                       # The fast way is done before a message could show, so the rest of the chain is dropped
+                       # The fast way changes the screen before a message could show, so the rest of the chain is dropped
                        if fast_hdmi "$2"; then log "switch: to HDMI $2 (fast)"; return 9; fi
                        log "switch: to HDMI $2 (HDMI key)"; do_action hdmi "$2" ;;
                 *) log "action refused: switch $2"; return 9 ;;
@@ -141,7 +165,7 @@ run_actions() {
 }
 
 load_config() {
-    CLOSE_LIST=""; LOG_KEYS=1; FAST_BUILD=""; FAST_CODE=""
+    CLOSE_LIST=""; LOG_KEYS=1; FAST_HDMI=off
     [ -f "$RULES" ] || { log "no rules file at $RULES"; return; }
     while read -r a b c rest; do
         case "$a" in
@@ -150,7 +174,7 @@ load_config() {
                     case "$c" in ''|*[!0-9]*) log "bad close_after seconds: $c" ;; *) CLOSE_LIST="$CLOSE_LIST $b $c" ;; esac
                 fi ;;
             log_keys) LOG_KEYS=$b ;;
-            fast_hdmi) case "$c" in ''|*[!0-9]*) log "bad fast_hdmi number: $c" ;; *) FAST_BUILD=$b; FAST_CODE=$c ;; esac ;;
+            fast_hdmi) FAST_HDMI=$b ;;
         esac
     done < "$RULES"
 }
@@ -259,6 +283,7 @@ run() {
     load_config
     log "started (pid $$), rules $RULES"
     getevent -i 2>/dev/null | grep -E '^add device|^  name:' | while read -r l; do log "input: $l"; done
+    find_focus_call &
     watch_foreground &
     watch_cec &
     watch_keys
