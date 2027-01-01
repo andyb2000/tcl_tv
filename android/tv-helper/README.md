@@ -29,7 +29,7 @@ until the TV reboots; to have it start again by itself, let an always-on machine
 |---|---|
 | `build.sh` | Builds `build/tv-helper.apk` with the plain Android SDK tools (no Gradle) |
 | `install.sh` | Installs and controls the app and helper over adb |
-| `app/` | The app: `OpenFreelyActivity` (invisible; sends Freely its guide/live/home request) a test screen, and `CctvService` (CCTV pop-up) and `ListenService` (optional NVR listener, off by default) |
+| `app/` | The app: `OpenFreelyActivity` (invisible; sends Freely its guide/live/home request) a test screen, `CctvService` (CCTV pop-up), `ListenService` (optional NVR listener, off by default), and `NoticeService` (short on-screen message) |
 | `helper/tvhelper.sh` | The helper (runs on the TV as the adb `shell` user) |
 | `helper/keys.awk` | Matches key presses and IR scancodes against the rules |
 | `helper/rules.conf.example` | Example rules |
@@ -40,7 +40,7 @@ Needs the Android SDK (build-tools and a platform ≥ 30), JDK 17+ and `zip`.
 
 ```sh
 cd android/tv-helper
-JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./build.sh     # → build/tv-helper.apk (~25 KB)
+JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./build.sh     # → build/tv-helper.apk (~29 KB)
 ```
 
 It signs with `~/.android/debug.keystore` (created if missing). Set `KEYSTORE` to use your own.
@@ -115,7 +115,7 @@ log_keys 1|0
 ```
 
 Actions: `freely guide`, `freely live`, `freely home`, `hdmi 1`–`hdmi 4`, `toggle 1`–`toggle 4` (on an HDMI input it goes to Freely live TV, anywhere else to HDMI n), `key KEYCODE_…`, `sleep`,
-`start <package/.Activity>`, `stop <package>` (force-stop), `log`. Chain them with ` + `; `after N <action>` runs one
+`start <package/.Activity>`, `stop <package>` (force-stop), `notice <words>` (a message at the top of the screen for 12 s, then its process ends; letters, digits, spaces and `. , : -` only), `log`. Chain them with ` + `; `after N <action>` runs one
 N seconds (1–30) later, e.g. `key 362 freely guide + after 3 stop com.amazon.tv.livetv`.
 
 Find codes with `./install.sh log` (every press is logged) or [`scripts/input-probe.sh`](../../scripts/input-probe.sh).
@@ -134,6 +134,8 @@ Fire TV Cube) sends `<Text View On>`, which it does when it gets a Home press. T
 straight back. The rule is ignored if the TV is asleep or already on an HDMI input, and fires at most once every 5 s.
 Tested: Home on the Cube (from a universal remote) to the Cube's picture in about 9 s, mostly HDMI sync time.
 Amazon's CEC service logs every message it receives, which is how the helper sees them.
+Add `+ notice Switching to HDMI 1` to the rule, as the example does, to see that the press worked: the switch itself can take 10 s or
+more when the TV is busy. The message needs the app's "draw over other apps" permission, which `install.sh install` gives it.
 Only messages that match a `cec` rule reach the helper's shell loop, so the burst of messages at wake-up doesn't delay it.
 
 ## CCTV pop-up

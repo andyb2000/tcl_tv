@@ -62,6 +62,13 @@ do_action() {
                                         *) input keyevent "$2" >/dev/null 2>&1 & ;; esac ;;
                 *) log "action refused: key $2" ;;
             esac ;;
+        notice)
+            # In the background, so a slow start can't hold up the action it goes with
+            shift
+            case "$*" in
+                ''|*[!A-Za-z0-9\ .,:-]*) log "action refused: notice $*" ;;
+                *) am start-foreground-service -n "$APP/.NoticeService" --es text "$*" >/dev/null 2>&1 & ;;
+            esac ;;
         sleep) input keyevent KEYCODE_SLEEP >/dev/null 2>&1 & ;;
         start) if valid_name "$2"; then am start -n "$2" >/dev/null 2>&1; else log "action refused: start $2"; fi ;;
         stop) if valid_name "$2" && [ "${2#*/}" = "$2" ]; then am force-stop "$2" >/dev/null 2>&1

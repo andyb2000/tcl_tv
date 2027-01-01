@@ -87,7 +87,7 @@ Cube on an HDMI input) and keep the TV itself for Freely and live TV.
 When a camera sees motion, [TV Helper](android/tv-helper/#cctv-pop-up) shows a few live pictures from it in a corner of the
 screen, over Freely, an app or an HDMI input. The remote keeps working as normal, and the pop-up closes by itself.
 
-- **Made for TVs that are short of memory.** The app is about 25 KB. The pop-up uses 12-14 MB for the few seconds it's
+- **Made for TVs that are short of memory.** The app is under 30 KB. The pop-up uses 12-14 MB for the few seconds it's
   showing, and nothing in between.
 - **Private.** Pictures go straight from your recorder to the TV over your own network. There's no cloud service or account.
 - **Adjustable.** Choose the corner, size, see-through level, number of pictures and how often they refresh.

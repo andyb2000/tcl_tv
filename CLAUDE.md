@@ -135,6 +135,7 @@ lightweight.** This is a hard requirement from the owner, not a nice-to-have:
 
 Baseline, TV Helper on 2026-12-28 (TV awake): APK 25 KB, no app process when idle; the CCTV pop-up uses 12-14 MB PSS for the few
 seconds it shows. Helper: 8 small processes, **3.5 MB PSS** in total, about **0.3 s CPU per minute** (~0.5% of one core), no polling.
+The `notice` message (0.5.0, 2026-12-30) uses about 9 MB PSS for the 12 s it shows; APK now 29 KB.
 The optional NVR listener (`ListenService`) must stay off by default and cost nothing while off; it's off on the owner's TV.
  Limits: **10 MB PSS** and
 **1% of one core** while idle. Going over either needs the owner's agreement.

@@ -208,8 +208,10 @@ package `io.github.andyb2000.tvhelper`.
   sender, not the TV.
 - The URC's Guide arrives as key 362, the same as the Fire TV remote's, so the Guide rule works from either remote.
 - Code set 9801 has no Input, colour, Info or Subtitles codes: those keys beep but send nothing the TV receives.
-- Still filtered: Microsoft MCE (RC6), JVC and every other code set tried. One NEC code from another TCL code set,
-  `0x807F46`, did arrive, unmapped.
+- Still filtered: Microsoft MCE (RC6), JVC and every other code set tried.
+- *Corrected 2026-12-30:* `0x807F46` was put down here to another TCL code set. It appears about a second before the wake-up Power
+  key each time the TV is switched on, so it's probably the TV's own wake-up report. That means we have **no proof yet that
+  the receiver reports codes the TV has no key for**; every remote code seen so far was mapped.
 - With no Input key, the remote can't switch the TV to HDMI 1 by IR.
 
 ### 11.2 Switching to HDMI 1 over CEC, through the helper
@@ -249,6 +251,13 @@ package `io.github.andyb2000.tvhelper`.
 - Tested on an Android 11 emulator: on, pop-up, back by itself after a restart, off, and no app start at all after a restart with it off.
   (Restarting within seconds of turning it off can start the app once: it finds no settings and exits in under 0.1 s.)
 - Choosing the app over the helper: an app can start at boot, the helper can't (§10.2).
+
+## 13. On-screen message (0.5.0, 2026-12-30)
+
+- `notice <words>` starts `NoticeService` (same `DUMP` guard and overlay window as §12) in its own process, `:notice`, so ending it can't
+  cut off a CCTV pop-up. It runs in the background after the HDMI request, so it can't hold up the switch.
+- Limit: the TV only learns of a Home press when the Cube sends `<Text View On>`, a few seconds later. Reacting to the press itself needs
+  the remote to send the TV a code too.
 
 ---
 

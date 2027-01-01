@@ -2,6 +2,18 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
+## 2026-12-30 20:51: TV Helper 0.5.0: "Switching to HDMI 1" message
+
+- Why: a Home press goes to the Cube by IR, so for 10 s or more nothing on the TV showed whether it had worked. In one slow case (19:56)
+  the helper reacted within a second of the Cube's request, but Fire OS took nearly 8 s to start the switch.
+- Change: new `notice <words>` helper action and `NoticeService` (a message at the top for 12 s, in its own process, which then ends).
+  Rule on the TV is now `cec 4 0d hdmi 1 + notice Switching to HDMI 1`.
+- Applied with `install.sh install`, a `sed` on that one rule line, and `install.sh restart`. The NVR login was kept.
+- Checked on the TV: test message on screen in about 1.3 s, 8.8 MB PSS while showing, process gone afterwards, no crash. A real Home press
+  was tried afterwards: the message took a couple of seconds to show and the switch about 5 s more (owner's estimate).
+- Revert the message only: remove `+ notice Switching to HDMI 1` from `rules.conf`, then `install.sh restart`. The previous files are
+  `tvhelper.sh.2026-12-30` and `rules.conf.2026-12-30` in `/data/local/tmp/tvhelper`.
+
 ## 2026-12-28 21:11: TV Helper 0.4.0 (optional NVR listener, left off)
 
 - Adds an optional listener for people without Home Assistant (ADR 0001 §12.1). **Off on this TV**; pictures are still triggered over adb.
