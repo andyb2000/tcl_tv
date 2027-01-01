@@ -114,7 +114,7 @@ close_after <package> <seconds>       # e.g. close_after com.vewd.core.opapp 60
 log_keys 1|0
 ```
 
-Actions: `freely guide`, `freely live`, `freely home`, `hdmi 1`–`hdmi 4`, `toggle 1`–`toggle 4` (on an HDMI input it goes to Freely live TV, anywhere else to HDMI n), `key KEYCODE_…`, `sleep`,
+Actions: `freely guide`, `freely live`, `freely home`, `hdmi 1`–`hdmi 4`, `toggle 1`–`toggle 4` (on an HDMI input it goes to Freely live TV, anywhere else to HDMI n), `switch 1`–`switch 4` (like `hdmi`, but it and the rest of its chain are skipped if the TV is asleep, already on HDMI, or was asked to switch in the last 20 s), `key KEYCODE_…`, `sleep`,
 `start <package/.Activity>`, `stop <package>` (force-stop), `notice <words>` (a message at the top of the screen for 12 s, then its process ends; letters, digits, spaces and `. , : -` only), `log`. Chain them with ` + `; `after N <action>` runs one
 N seconds (1–30) later, e.g. `key 362 freely guide + after 3 stop com.amazon.tv.livetv`.
 
@@ -129,13 +129,24 @@ at the press and again 1 s and 3 s later. Tested: the guide opens first time and
 `0x027D`, which universal remotes send for this TV). Codes for most other devices never reach Android, so `scan` rules
 can only use codes in those families.
 
-**CEC:** `cec 4 0d hdmi 1` switches to HDMI 1 when the device there (CEC logical address 4, a playback device such as a
+**CEC:** `cec 4 0d switch 1` switches to HDMI 1 when the device there (CEC logical address 4, a playback device such as a
 Fire TV Cube) sends `<Text View On>`, which it does when it gets a Home press. The TV itself takes the active source
 straight back. The rule is ignored if the TV is asleep or already on an HDMI input, and fires at most once every 5 s.
 Tested: Home on the Cube (from a universal remote) to the Cube's picture in about 9 s, mostly HDMI sync time.
 Amazon's CEC service logs every message it receives, which is how the helper sees them.
 Add `+ notice Switching to HDMI 1` to the rule, as the example does, to see that the press worked: the switch itself can take 10 s or
 more when the TV is busy. The message needs the app's "draw over other apps" permission, which `install.sh install` gives it.
+**Faster, with a universal remote:** make its Home key a macro that sends the TV an unused key first, then Home to the Cube, and
+add a `scan` rule for that key, e.g. `scan 27d45 switch 1 + notice Switching to HDMI 1` (Menu in One For All's TCL code set 9801).
+The TV then reacts to the press itself, and the `cec` rule stays as the backup.
+
+**Fast HDMI switching (optional):** the HDMI key is slow because Fire OS starts its Live TV app, just to count aerial channels, before it
+switches. With `fast_hdmi <build> <number>` in the rules, `switch` instead brings the HDMI screen still open in the background back to
+the front (Android's `setFocusedTask`, which adb is allowed to use). Measured on the TV: picture in 1.2-1.5 s, against 17.7 s with the key.
+No message is shown then, as the picture is quicker. The first switch after a restart has no such screen to use, so it's still slow.
+The number can change with any Fire OS update, so the line only works on the build it names (`getprop ro.build.version.incremental`);
+on another build the HDMI key is used. Don't guess the number: a wrong one would make a different system call.
+
 Only messages that match a `cec` rule reach the helper's shell loop, so the burst of messages at wake-up doesn't delay it.
 
 ## CCTV pop-up

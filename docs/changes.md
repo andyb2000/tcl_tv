@@ -2,6 +2,35 @@
 
 Newest first. Each entry: what, why, exact commands, how to revert.
 
+## 2027-01-01 12:10: fast HDMI switching, and a restart
+
+- 11:54: restarted the TV with the owner's agreement (up 12 days, about three quarters of swap used, memory killer very busy).
+- Found: a Menu press took about 12 s to switch: 3.5 s for `input` to start, 6.8 s in Fire OS, then the switch. Fire OS's key handler
+  builds its input list first, which starts the Live TV app to count aerial channels. Five minutes after the restart the same key took 17.7 s
+  (the TV was still busy), so a restart alone isn't the cure.
+- Ruled out: starting the HDMI screen directly (needs Amazon's `TUNE_INPUT` permission); Android's `content://android.media.tv/passthrough`
+  address (opens a chooser, or a TV channel through the Live TV app).
+- Works: `service call activity_task 29 i32 <task>` (`setFocusedTask`) on the HDMI screen left open in the background: picture in 1.5 s
+  and 1.2 s, starting from Freely.
+- Owner's test with the remote: Home (through the Cube's CEC request) and Menu both took the fast way and felt like "a few seconds". The log
+  has the Menu press at 7 s to the picture with the TV still busy after the restart. Home alone is good enough, so the remote
+  keeps its plain Home key; the Menu rule stays for now.
+- Change: `switch` tries this first and falls back to the HDMI key. New rule line `fast_hdmi 0033085687940 29` (this Fire OS build only).
+- Revert: delete the `fast_hdmi` line from `rules.conf`, then `install.sh restart`. Earlier files: `tvhelper.sh.2027-01-01b`, `rules.conf.2027-01-01b`.
+
+## 2027-01-01 11:39: Menu from the universal remote switches to HDMI 1
+
+- Why: with the 0.5.0 message, Home still took about 2 s to show it and 5 s more to switch (owner's estimate). The TV only heard of the
+  press through the Cube. The plan is for the remote's Home key to send the TV a code as well.
+- Codes tried (One For All TCL 9801): Option, Picture Mode, Sound Mode and Fav send nothing the TV receives; Smart TV is the same as the TV's
+  Home (`27d9f`); Menu (`27d45`) arrives and does nothing visible in Freely.
+- Change (helper script only, app still 0.5.0): new `switch` action (skipped when asleep, on HDMI, or within 20 s of the last one). The
+  awake check now reads `dumpsys activity activities` (0.1 s) instead of `dumpsys power` (1-2 s).
+- Rules on the TV: `cec 4 0d switch 1 + notice Switching to HDMI 1` (was `hdmi 1`) and the new `scan 27d45 switch 1 + notice Switching to HDMI 1`.
+- Checked with stand-in commands on a laptop. The owner's first real press took about 12 s: see the entry above.
+- Revert: in `/data/local/tmp/tvhelper`, copy `tvhelper.sh.2027-01-01` and `rules.conf.2027-01-01` back over `tvhelper.sh` and `rules.conf`,
+  then `install.sh restart`.
+
 ## 2026-12-30 20:51: TV Helper 0.5.0: "Switching to HDMI 1" message
 
 - Why: a Home press goes to the Cube by IR, so for 10 s or more nothing on the TV showed whether it had worked. In one slow case (19:56)

@@ -259,6 +259,15 @@ package `io.github.andyb2000.tvhelper`.
 - Limit: the TV only learns of a Home press when the Cube sends `<Text View On>`, a few seconds later. Reacting to the press itself needs
   the remote to send the TV a code too.
 
+## 14. Fast HDMI switching (2027-01-01)
+
+- The HDMI key takes 10-18 s: `input` starts a whole Java process (2-4 s), then Fire OS starts its Live TV app to count aerial channels
+  for its input list before it switches.
+- `switch` brings Fire OS's own HDMI screen, left in the background from last time, to the front with `setFocusedTask`. The shell user has
+  the permission for it. Picture in 1.2-1.9 s in tests. The HDMI key is the fallback, and the first switch after a restart always needs it.
+- `service call` needs the call's number, which depends on the Fire OS build, so `fast_hdmi` names the build it's valid for.
+- Not possible: starting that screen directly. It needs `TUNE_INPUT`, which only Amazon-signed apps get.
+
 ---
 
 <sub>tcl_tv v0.1.0 · https://github.com/andyb2000/tcl_tv · Author: Andy Brown (https://github.com/andyb2000) and contributors · Licence: CC BY-SA 4.0</sub>

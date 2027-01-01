@@ -7,6 +7,8 @@
 #   log_keys 1|0                          log every key press and scancode to tvhelper.log
 #
 # Actions: freely guide | freely live | freely home | hdmi 1-4 | toggle 1-4 (on HDMI → Freely, else → HDMI n)
+#          | switch 1-4 (like hdmi, but it and the rest of its chain are skipped if the TV is asleep, already on HDMI, or was
+#            asked to switch in the last 20 s)
 #          | key KEYCODE_... | sleep | start <pkg/.Activity>
 #          | stop <pkg> (force-stop) | log
 #          | notice <words> (message at the top of the screen for 12 s; letters, digits, spaces and . , : - only)
@@ -26,7 +28,16 @@ key 362 stop com.amazon.tv.livetv + freely guide + stop com.amazon.tv.livetv + a
 # The TV refuses by itself, so switch to HDMI 1 here. Ignored if the TV is asleep or already on HDMI; once per 5 s.
 # With a universal remote, an activity that starts with "Cube: Home" now switches the TV to the Cube.
 # The message tells you the press worked: the picture can take another 10 s or more.
-cec 4 0d hdmi 1 + notice Switching to HDMI 1
+cec 4 0d switch 1 + notice Switching to HDMI 1
+
+# Faster, with a universal remote: make its Home key a macro that sends the TV an otherwise unused key first, then Home to
+# the Cube. The TV then reacts to the press itself; the cec rule above stays as the backup. 27d45 is Menu in One For All's
+# TCL code set 9801 (does nothing in Freely). Menu alone then also switches to HDMI 1, except when already on HDMI.
+# scan 27d45 switch 1 + notice Switching to HDMI 1
+
+# Fast HDMI switching (optional, used by "switch"): about 1.5 s instead of 10-18 s. fast_hdmi <Fire OS build> <number>
+# The number belongs to one exact Fire OS build and is ignored on any other (see README). 29 was checked on Fire OS 8.1.8.6:
+# fast_hdmi 0033085687940 29
 
 # Close Freely a minute after leaving it (frees ~107 MB). Off: with the other apps on an external box, the TV has the
 # memory to keep Freely warm, and coming back to a warm Freely takes ~2-3 s instead of a cold start.
